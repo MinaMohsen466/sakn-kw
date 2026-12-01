@@ -13,6 +13,8 @@ function dayLabel(s) {
   if (d.toDateString() === y.toDateString()) return 'أمس';
   return d.toLocaleDateString('ar-KW-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+const isAudio = (m) => m.kind === 'file' && (m.mime || '').startsWith('audio/');
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const kb = (b) => !b ? '' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 
 async function compress(file, max = 1600) {
@@ -32,6 +34,8 @@ export default function Chat() {
   const [busy, setBusy] = useState(false);
   const [poll, setPoll] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [rec, setRec] = useState(null); // { secs }
+  const recRef = useRef(null);
   const endRef = useRef(null); const fileRef = useRef(null); const imgRef = useRef(null);
 
   async function load() {
@@ -54,7 +58,7 @@ export default function Chat() {
     if (!msgs) return;
     setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 60);
     markChatRead();
-    const need = msgs.filter((m) => m.kind === 'image' && m.file_path && !urls[m.file_path]);
+    const need = msgs.filter((m) => (m.kind === 'image' || isAudio(m)) && m.file_path && !urls[m.file_path]);
     if (need.length) Promise.all(need.map((m) => signedUrl(m.file_path).then((u) => [m.file_path, u]).catch(() => null)))
       .then((r) => setUrls((o) => ({ ...o, ...Object.fromEntries(r.filter(Boolean)) })));
   }, [msgs]);
@@ -86,6 +90,39 @@ export default function Chat() {
     } catch (e) { notify('ما انرفع الملف: ' + e.message); }
     setBusy(false);
   }
+  // voice notes: MediaRecorder (Safari records audio/mp4, Chrome audio/webm)
+  async function startRec() {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return notify('جهازك ما يدعم تسجيل الصوت من المتصفح');
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return notify('لازم تسمح للتطبيق يستخدم المايك من إعدادات الجوال'); }
+    const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+    const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks = []; const started = Date.now();
+    mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const timer = setInterval(() => setRec({ secs: (Date.now() - started) / 1000 }), 250);
+    recRef.current = { mr, stream, chunks, timer, started, cancel: false };
+    mr.onstop = async () => {
+      const r = recRef.current; recRef.current = null;
+      clearInterval(r.timer); r.stream.getTracks().forEach((t) => t.stop()); setRec(null);
+      const secs = (Date.now() - r.started) / 1000;
+      if (r.cancel || secs < 0.8) return;
+      const mime = (mr.mimeType || type || 'audio/webm').split(';')[0];
+      const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
+      const blob = new Blob(r.chunks, { type: mime });
+      setBusy(true);
+      try {
+        const path = `${house.id}/chat/${crypto.randomUUID()}.${ext}`;
+        const { error } = await supabase.storage.from('receipts').upload(path, blob, { contentType: mime });
+        if (error) throw error;
+        await insert({ kind: 'file', file_path: path, file_name: `رسالة صوتية ${mmss(secs)}`, mime, size_bytes: blob.size });
+      } catch (e) { notify('ما انرسلت الرسالة الصوتية: ' + e.message); }
+      setBusy(false);
+    };
+    mr.start(250); setRec({ secs: 0 });
+  }
+  function stopRec(cancel) { const r = recRef.current; if (!r) return; r.cancel = cancel; r.mr.stop(); }
+  useEffect(() => () => { const r = recRef.current; if (r) { r.cancel = true; r.mr.stop(); } }, []);
+
   async function vote(m, i) {
     const mine = votes.filter((v) => v.message_id === m.id && v.user_id === me.user_id);
     const had = mine.some((v) => v.option_idx === i);
@@ -129,7 +166,8 @@ export default function Chat() {
                 <div className={'bubble' + (mine ? ' mine' : '') + (m.kind === 'poll' ? ' wide' : '')} onContextMenu={(e) => { if (canDel) { e.preventDefault(); remove(m); } }}>
                   {showName && <div className="b-name"><Avatar m={memberOf(m.user_id) || { display_name: '؟' }} size="sm" /></div>}
                   {m.kind === 'image' && <button className="b-img" onClick={() => openFile(m)}>{urls[m.file_path] ? <img src={urls[m.file_path]} alt="" /> : <div className="b-img-ph"><Icon n="camera" /></div>}</button>}
-                  {m.kind === 'file' && <button className="b-file" onClick={() => openFile(m)}><div className="ico"><Icon n="file" /></div><div className="grow" style={{ textAlign: 'right', minWidth: 0 }}><div className="t" style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.file_name || 'مستند'}</div><div className="s">{kb(m.size_bytes)} · اضغط للفتح</div></div></button>}
+                  {isAudio(m) && <div className="b-voice"><Icon n="mic" />{urls[m.file_path] ? <audio controls preload="metadata" src={urls[m.file_path]} /> : <span className="s">...</span>}</div>}
+                  {m.kind === 'file' && !isAudio(m) && <button className="b-file" onClick={() => openFile(m)}><div className="ico"><Icon n="file" /></div><div className="grow" style={{ textAlign: 'right', minWidth: 0 }}><div className="t" style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.file_name || 'مستند'}</div><div className="s">{kb(m.size_bytes)} · اضغط للفتح</div></div></button>}
                   {m.kind === 'poll' && <Poll m={m} votes={votes.filter((v) => v.message_id === m.id)} me={me} nameOf={nameOf} total={activeCount} onVote={(idx) => vote(m, idx)} />}
                   {m.body && m.kind !== 'poll' && <div className="b-text">{m.body}</div>}
                   <div className="b-meta">{time(m.created_at)}{canDel && <button onClick={() => remove(m)} aria-label="حذف"><Icon n="trash" /></button>}</div>
@@ -145,7 +183,10 @@ export default function Chat() {
         <button className="ic icl" onClick={() => setMenu(!menu)} aria-label="إرفاق" disabled={busy}><Icon n={menu ? 'x' : 'plus'} /></button>
         <textarea className="inp" rows={1} placeholder={busy ? 'جاري الإرسال...' : 'اكتب رسالة...'} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
-        <button className="ic send" onClick={send} disabled={busy || !text.trim()} aria-label="إرسال"><Icon n="send" /></button>
+        {rec && <div className="rec-bar"><span className="rec-dot" /><b>{mmss(rec.secs)}</b><span className="s">جاري التسجيل...</span><button className="s" style={{ marginRight: 'auto', color: 'var(--red)', fontWeight: 700 }} onClick={() => stopRec(true)}>إلغاء</button></div>}
+        {text.trim() || busy ? <button className="ic send" onClick={send} disabled={busy || !text.trim()} aria-label="إرسال"><Icon n="send" /></button>
+          : rec ? <button className="ic send rec" onClick={() => stopRec(false)} aria-label="إيقاف وإرسال"><Icon n="send" /></button>
+          : <button className="ic send" onClick={startRec} aria-label="تسجيل رسالة صوتية"><Icon n="mic" /></button>}
         {menu && (
           <div className="attach card">
             <button onClick={() => imgRef.current.click()}><div className="ico"><Icon n="camera" /></div>صورة</button>

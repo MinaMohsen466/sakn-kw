@@ -89,9 +89,15 @@ button.card{width:100%;text-align:inherit}
 .composer textarea{height:auto;min-height:44px;max-height:120px;padding:10px 14px;resize:none;line-height:1.5;border-radius:22px}
 .composer .ic{width:44px;height:44px;border-radius:22px}
 .composer .send{background:linear-gradient(145deg,#D8FF85,#A8E04A);color:var(--g9)}.composer .send:disabled{opacity:.45}
-.composer .send .i{transform:scaleX(-1)}
+.composer .send .i{transform:scaleX(-1)}.composer .send[aria-label="تسجيل رسالة صوتية"] .i{transform:none}
 .attach{position:absolute;bottom:62px;right:10px;display:flex;gap:16px;padding:14px 16px;background:#fff}
 .attach button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--g8)}
+
+.b-voice{display:flex;align-items:center;gap:6px;color:var(--g7)}.b-voice audio{height:36px;max-width:220px}
+.rec-bar{position:absolute;inset:8px 10px 8px 62px;background:#fff;border-radius:22px;display:flex;align-items:center;gap:10px;padding:0 16px;border:1.5px solid #F4B4B6}
+.rec-dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.composer .send.rec{background:var(--red);color:#fff}
 
 /* buttons */
 .btn{height:54px;border-radius:18px;background:linear-gradient(180deg,#145240,#0E3B2E);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-decoration:none;box-shadow:0 10px 22px rgba(14,59,46,.25)}
