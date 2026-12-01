@@ -131,7 +131,7 @@ export default function Summary() {
           ))}
           {!r.ex.length && <div className="empty">لا توجد مصاريف في هذا الشهر</div>}
         </div>
-        <div className="s printonly" style={{ textAlign: 'center' }}>سكني KWD · {new Date().toLocaleDateString('ar-KW')}</div>
+        <div className="s printonly" style={{ textAlign: 'center' }}>سكني · {new Date().toLocaleDateString('ar-KW')}</div>
       </div>
     </>
   );

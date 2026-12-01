@@ -42,7 +42,7 @@ export default function Auth() {
         <Crystal kind="gem2" size={110} style={{ right: -34, top: 190, transform: 'rotate(18deg)', opacity: 0.8 }} />
         <Crystal kind="gem2" size={56} style={{ right: 56, top: 70, transform: 'rotate(-30deg)', opacity: 0.6 }} />
         <div className="logo"><Icon n="home" /></div>
-        <div className="big" style={{ fontSize: 40 }}>سكني <span style={{ color: 'var(--lime)' }}>KWD</span></div>
+        <div className="big" style={{ fontSize: 40 }}>سكني</div>
         <div className="sub" style={{ fontSize: 14, marginTop: 4 }}>مصاريف السكن المشترك بالدينار الكويتي</div>
       </div>
       <form className="card auth-card" onSubmit={submit}>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 // Small header hourglass: the sand runs out over each hour, then it flips and starts again.
-export function DayChip() {
+export function DayChip({ onClick }) {
   const [now, setNow] = useState(() => new Date());
   const [flip, setFlip] = useState(false);
   const hour = useRef(now.getHours());
@@ -16,7 +16,7 @@ export function DayChip() {
   const r = 1 - (now.getMinutes() * 60 + now.getSeconds()) / 3600; // share of the hour left
   const H = 15, top = H * r, bot = H * (1 - r);
   return (
-    <div className={'day-chip' + (flip ? ' flip' : '')} aria-hidden="true">
+    <button className={'day-chip' + (flip ? ' flip' : '')} onClick={onClick} aria-label="يومك في السكن">
       <svg viewBox="0 0 28 40" className="day-hg">
         <defs>
           <clipPath id="dcT"><path d="M6 5 H22 C22 13 16 16 14.6 20 H13.4 C12 16 6 13 6 5 Z" /></clipPath>
@@ -29,6 +29,6 @@ export function DayChip() {
         <line x1="14" y1="20" x2="14" y2={35 - bot} className="day-stream" />
         <path d="M6 5 H22 C22 13 16 16 14.6 20 C16 24 22 27 22 35 H6 C6 27 12 24 13.4 20 C12 16 6 13 6 5 Z" fill="none" stroke="#1F5A45" strokeWidth="1.4" strokeLinejoin="round" />
       </svg>
-    </div>
+    </button>
   );
 }

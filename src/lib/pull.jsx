@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-const MAX = 110, TRIGGER = 70;
+const MAX = 120, TRIGGER = 70, HOLD = 60;
 
-// Small hourglass that drops in from the top when the page is pulled down at the top,
-// and keeps flipping while the app reloads its data.
-export function PullToRefresh({ onRefresh }) {
+// Native-style pull to refresh: the whole screen slides down with the finger,
+// and a spinner sits in the gap above it while the app reloads its data.
+export function PullToRefresh({ onRefresh, children }) {
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
   const st = useRef({ y0: null, pull: 0, busy: false });
@@ -25,7 +25,7 @@ export function PullToRefresh({ onRefresh }) {
       if (s.y0 == null) return;
       s.y0 = null;
       if (s.pull >= TRIGGER) {
-        s.busy = true; setBusy(true); setPull(TRIGGER); navigator.vibrate?.(10);
+        s.busy = true; setBusy(true); setPull(HOLD); navigator.vibrate?.(10);
         const t0 = Date.now();
         try { await onRefresh(); } catch { /* ignore */ }
         window.dispatchEvent(new Event('app:refresh'));
@@ -45,16 +45,19 @@ export function PullToRefresh({ onRefresh }) {
   }, [onRefresh]);
 
   const p = Math.min(1, pull / TRIGGER);
-  const shown = pull > 0 || busy;
+  const off = busy ? HOLD : pull;
+  const shown = off > 0;
   return (
-    <div className={'ptr' + (shown ? ' on' : '') + (busy ? ' busy' : '')} style={{ transform: `translate(-50%, ${shown ? Math.max(pull, busy ? TRIGGER : 0) - 50 : -60}px)` }} aria-hidden={!shown}>
-      <div className="ptr-pill">
+    <>
+      <div className={'ptr' + (shown ? ' on' : '') + (dragging(pull, busy) ? ' drag' : '')} style={{ transform: `translate(-50%, ${shown ? Math.max(0, off / 2 - 21) : -50}px) scale(${busy ? 1 : 0.6 + 0.4 * p})` }} aria-hidden={!shown}>
         <svg viewBox="0 0 26 26" className={'ptr-ring' + (busy ? ' spin' : '')}>
           <circle className="bg" cx="13" cy="13" r="10" />
           <circle className="fg" cx="13" cy="13" r="10" strokeDasharray="62.8" strokeDashoffset={busy ? 44 : 62.8 * (1 - p)} />
         </svg>
       </div>
-    </div>
+      <div className={'ptr-body' + (dragging(pull, busy) ? ' drag' : '')} style={shown ? { transform: `translateY(${off}px)` } : undefined}>{children}</div>
+    </>
   );
 }
 
+const dragging = (pull, busy) => pull > 0 && !busy;

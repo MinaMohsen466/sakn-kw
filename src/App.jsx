@@ -124,7 +124,7 @@ export default function App() {
   const joinMatch = route.match(/^\/join\/(\w+)/);
   if (joinMatch) sessionStorage.setItem('join', joinMatch[1]);
 
-  if (session === undefined) return <div className="center">سكني KWD</div>;
+  if (session === undefined) return <div className="center">سكني</div>;
   if (!session) return <Auth />;
   if (houses === null) return <div className="center">جاري التحميل...</div>;
   if (!houses.length && waiting && !sessionStorage.getItem('join') && route !== '/new') return <Waiting onRefresh={loadHouses} />;
@@ -154,8 +154,9 @@ export default function App() {
   return (
     <Ctx.Provider value={ctx}>
       <div className={'app' + (nav ? '' : ' nonav')}>
-        <PullToRefresh onRefresh={refreshAll} />
-        <Screen key={route} />
+        <PullToRefresh onRefresh={refreshAll}>
+          <Screen key={route} />
+        </PullToRefresh>
         <Dialogs />
         {nav && (
           <nav className="nav">

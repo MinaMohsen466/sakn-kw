@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     if (!targets.length) return json({ sent: 0 });
     const { data: subs } = await admin.from("push_subscriptions").select("*").in("user_id", targets);
 
-    const hname = house?.name || "سكني KWD";
+    const hname = house?.name || "سكني";
     const mentioned = new Set<string>(m.mentions || []);
     const normal = m.to_user
       ? JSON.stringify({ title: `🔒 ${sender} · رسالة خاصة`, body: preview(m), url: "/#/chat/" + user.id, tag: "dm-" + m.house_id + "-" + user.id })

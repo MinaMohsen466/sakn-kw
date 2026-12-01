@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DayChip } from '../lib/hourglass';
+import { DaySheet } from '../lib/daysheet';
 import { useHouse, go } from '../App';
 import { computeBalances } from '../lib/balances';
 import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
@@ -27,6 +28,7 @@ function InstallTip() {
 export default function Dashboard() {
   const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor, can } = useHouse();
   const [m, setM] = useState(monthStart());
+  const [day, setDay] = useState(false);
   const monthEx = useMemo(() => data.expenses.filter((e) => { const d = new Date(e.spent_on); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); }), [data, m]);
   const rentF = toFils(rentFor(m));
   const totalFils = monthEx.reduce((a, e) => a + toFils(e.amount), 0) + rentF;
@@ -52,7 +54,7 @@ export default function Dashboard() {
             </select>
           ) : <div className="t">{house.name}</div>}
         </div>
-        <DayChip />
+        <DayChip onClick={() => setDay(true)} />
         <a className="ic icl" href="#/members" aria-label="السكن"><Icon n="users" /></a>
       </div>
 
@@ -131,6 +133,7 @@ export default function Dashboard() {
         </>}
         {!monthEx.length && <div className="card empty"><Icon n="receipt" /><div>ما في مصاريف هذا الشهر بعد.<br />اضغط + لإضافة أول مصروف.</div></div>}
       </div>
+      {day && <DaySheet onClose={() => setDay(false)} />}
     </>
   );
 }

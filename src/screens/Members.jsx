@@ -23,7 +23,7 @@ async function adminCall(body) {
   return data;
 }
 const credsText = (name, phone, pw) =>
-  `هلا ${name} 👋\nضفتك في تطبيق سكني KWD لمصاريف السكن.\nالرابط: ${location.origin}\nرقم الدخول: ${phone}\nكلمة السر المؤقتة: ${pw}\nأول ما تدخل بيطلب منك تختار كلمة سر جديدة عشان يتفعّل حسابك.`;
+  `هلا ${name} 👋\nضفتك في تطبيق سكني لمصاريف السكن.\nالرابط: ${location.origin}\nرقم الدخول: ${phone}\nكلمة السر المؤقتة: ${pw}\nأول ما تدخل بيطلب منك تختار كلمة سر جديدة عشان يتفعّل حسابك.`;
 
 export default function Members() {
   const { house, members, active, me, isAdmin, data, reload } = useHouse();

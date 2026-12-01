@@ -1,4 +1,4 @@
-const CACHE = 'sakn-v4';
+const CACHE = 'sakn-v5';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/icon-192.png']))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
@@ -10,7 +10,7 @@ self.addEventListener('fetch', e => {
 // Web Push: show the notification, and open the chat when it is tapped
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'سكني KWD', {
+  e.waitUntil(self.registration.showNotification(d.title || 'سكني', {
     body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: d.tag, renotify: !!d.tag, dir: 'rtl', lang: 'ar', data: { url: d.url || '/' },
   }));
 });

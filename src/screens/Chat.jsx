@@ -237,7 +237,7 @@ export default function Chat() {
         right={push === 'default' ? <button className="btn l sm" onClick={turnOnPush}><Icon n="bell" />فعّل الإشعارات</button> : push === 'granted' ? <span className="pill pg"><Icon n="bell" />الإشعارات مفعّلة</span> : null} />}
       {!peer && <ChatTabs dmUnread={dmUnread} />}
       {push === 'need-install' && <div className="banner info" style={{ margin: '8px 12px 0' }}><Icon n="bell" />عشان توصلك الإشعارات على الآيفون: ثبّت التطبيق على الشاشة الرئيسية من Safari وافتحه من الأيقونة.</div>}
-      {push === 'denied' && <div className="banner pa" style={{ margin: '8px 12px 0' }}><Icon n="bell" />الإشعارات مقفولة. فعّلها من إعدادات الجوال ← الإشعارات ← سكني KWD.</div>}
+      {push === 'denied' && <div className="banner pa" style={{ margin: '8px 12px 0' }}><Icon n="bell" />الإشعارات مقفولة. فعّلها من إعدادات الجوال ← الإشعارات ← سكني.</div>}
       {pins.length > 0 && (() => { const k = pinIdx % pins.length, p = pins[k]; return (
         <div className="pin-bar">
           {pins.length > 1 && <div className="pin-steps">{pins.map((_, n) => <i key={n} className={n === k ? 'on' : ''} />)}</div>}
