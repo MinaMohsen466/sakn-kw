@@ -17,7 +17,7 @@ export default function Onboard({ session, onDone }) {
     <div className="app nonav">
       <div className="hdr"><div><h1>{code ? 'الانضمام للسكن' : 'أهلاً فيك 👋'}</h1><div className="sub">{code ? 'وصلتك دعوة للانضمام لسكن' : 'أنشئ سكنك وادعُ زملاءك'}</div></div></div>
       <form className="content" onSubmit={submit}><div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div><label className="lbl">اسمك (يظهر للأعضاء)</label><input className="inp" required value={name} onChange={(e) => setName(e.target.value)} placeholder="مثلاً: مينا" /></div>
+        <div><label className="lbl">اسمك (يظهر للأعضاء)</label><input className="inp" required value={name} onChange={(e) => setName(e.target.value)} placeholder="اسمك" /></div>
         {!code && <div><label className="lbl">اسم السكن</label><input className="inp" required value={house} onChange={(e) => setHouse(e.target.value)} placeholder="مثلاً: شقة السالمية" /></div>}
         {err && <div className="err">{err}</div>}
         <button className="btn l" disabled={busy}>{code ? 'انضمام' : 'إنشاء السكن'}</button>

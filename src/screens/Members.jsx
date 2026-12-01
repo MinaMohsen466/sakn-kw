@@ -110,7 +110,7 @@ function AddMember({ house, onClose, onDone }) {
   }
   return (
     <Sheet title="إضافة عضو" onClose={onClose}>
-      <div><span className="lbl">الاسم</span><input className="inp" value={x.display_name} onChange={(e) => setX({ ...x, display_name: e.target.value })} placeholder="مثلاً: أحمد" /></div>
+      <div><span className="lbl">الاسم</span><input className="inp" value={x.display_name} onChange={(e) => setX({ ...x, display_name: e.target.value })} placeholder="اسمك" /></div>
       <div><span className="lbl">رقم الهاتف (واتساب) · إجباري</span><input className="inp" type="tel" dir="ltr" value={x.phone} onChange={(e) => setX({ ...x, phone: e.target.value })} placeholder="5000 1234" /></div>
       <div><span className="lbl">الغرفة (اختياري)</span><input className="inp" value={x.room} onChange={(e) => setX({ ...x, room: e.target.value })} /></div>
       <div><span className="lbl">الإيميل (اختياري)</span><input className="inp" type="email" dir="ltr" value={x.email} onChange={(e) => setX({ ...x, email: e.target.value })} /></div>
