@@ -203,3 +203,4 @@ select.inp{appearance:none}
 .dm-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.dm-top b{font-size:15px;color:var(--g8)}
 .dm-bot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
 .dm-prev{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-empty{margin:auto 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 20px}.chat-empty .i{width:34px;height:34px;color:var(--g6)}

@@ -81,7 +81,8 @@ export default function Chat() {
 
   useEffect(() => {
     if (!msgs) return;
-    setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 60);
+    if (msgs.length) setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 60);
+    else window.scrollTo(0, 0);
     markChatRead(peer);
     const need = msgs.filter((m) => (m.kind === 'image' || isAudio(m)) && m.file_path && !urls[m.file_path]);
     if (need.length) Promise.all(need.map((m) => signedUrl(m.file_path).then((u) => [m.file_path, u]).catch(() => null)))
@@ -250,7 +251,7 @@ export default function Chat() {
         </div>); })()}
       <div className="chat-list">
         {msgs === null && <div className="empty">...</div>}
-        {msgs?.length === 0 && <div className="card empty"><Icon n="chat" /><div>ابدأ الكلام مع الشباب: رسالة، صورة، مستند، أو تصويت.</div></div>}
+        {msgs?.length === 0 && <div className="card empty chat-empty"><Icon n="chat" /><div>{peer ? `ابدأ محادثة خاصة مع ${nameOf(peer)}. ما يشوفها غيركم.` : 'ابدأ الكلام مع الشباب: رسالة، صورة، مستند، أو تصويت.'}</div></div>}
         {msgs?.map((m, i) => {
           const mine = m.user_id === me.user_id;
           const prev = msgs[i - 1];
