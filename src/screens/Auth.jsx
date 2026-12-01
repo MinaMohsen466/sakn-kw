@@ -38,7 +38,7 @@ export default function Auth() {
         {mode === 'signup' && <div><label className="lbl">الإيميل (اختياري)</label><input className="inp" type="email" dir="ltr" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="name@example.com" autoComplete="email" /><div className="s" style={{ marginTop: 4 }}>يساعد مستقبلاً في استرجاع كلمة السر</div></div>}
         <div><label className="lbl">كلمة السر</label>
           <div style={{ position: 'relative' }}>
-            <input className="inp" type={show ? 'text' : 'password'} dir="ltr" required minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} style={{ paddingRight: 48 }} />
+            <input className="inp" type={show ? 'text' : 'password'} dir="ltr" required minLength={mode === 'signup' ? 8 : 6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} style={{ paddingRight: 48 }} />
             <button type="button" onClick={() => setShow(!show)} aria-label="إظهار كلمة السر" style={{ position: 'absolute', right: 12, top: 14, color: show ? 'var(--g6)' : 'var(--muted)' }}><Icon n="eye" size={22} /></button>
           </div></div>
         {err && <div className="err">{err}</div>}

@@ -11,7 +11,12 @@ export default function Onboard({ session, onDone }) {
     e.preventDefault(); setBusy(true); setErr('');
     const { data, error } = code ? await supabase.rpc('join_house', { p_code: code, p_display_name: name.trim(), p_phone: phone, p_email: session.user.user_metadata?.email || null }) : await supabase.rpc('create_house', { p_name: house.trim(), p_display_name: name.trim(), p_phone: phone, p_email: session.user.user_metadata?.email || null });
     setBusy(false);
-    if (error) { setErr(error.message.includes('invalid code') ? 'رابط الدعوة غير صحيح' : error.message); if (error.message.includes('invalid')) sessionStorage.removeItem('join'); return; }
+    if (error) {
+      const m = error.message;
+      setErr(m.includes('invalid code') ? 'رابط الدعوة غير صحيح أو تم تغييره. اطلب رابط جديد من المشرف.' : m.includes('removed') ? 'تمت إزالتك من هذا السكن من قبل. تواصل مع المشرف عشان يضيفك.' : m);
+      if (m.includes('invalid') || m.includes('removed')) sessionStorage.removeItem('join');
+      return;
+    }
     onDone(data);
   }
   return (

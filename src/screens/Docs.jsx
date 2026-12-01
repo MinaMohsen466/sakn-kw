@@ -4,7 +4,7 @@ import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { shortDate } from '../lib/money';
 import { Header, Icon, Sheet, waLink } from '../lib/ui';
-import { signedUrl, uploadDoc } from '../lib/receipts';
+import { signedUrl, uploadDoc, uploadErrorText } from '../lib/receipts';
 
 const kb = (b) => !b ? '' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const isImg = (d) => (d.mime || '').startsWith('image/');
@@ -59,7 +59,7 @@ function AddDoc({ house, onClose, onDone }) {
       const { error } = await supabase.from('house_docs').insert({ house_id: house.id, title: title.trim() || file.name.replace(/\.[^.]+$/, ''), path, mime: file.type || null, size_bytes: file.size });
       if (error) throw error;
       onDone();
-    } catch (e) { setErr(e.message); setBusy(false); }
+    } catch (e) { setErr(uploadErrorText(e)); setBusy(false); }
   }
   return (
     <Sheet title="رفع ورقة" onClose={onClose}>

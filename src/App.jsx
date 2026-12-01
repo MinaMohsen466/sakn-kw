@@ -16,6 +16,7 @@ import Account from './screens/Account';
 import Chat from './screens/Chat';
 import Activate from './screens/Activate';
 import Dms from './screens/Dms';
+import Waiting from './screens/Waiting';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
 import { refreshPush } from './lib/push';
@@ -54,6 +55,7 @@ export default function App() {
   const [data, setData] = useState({ expenses: [], splits: [], settlements: [] });
   const [rentChanges, setRentChanges] = useState([]);
   const [unread, setUnread] = useState(0);
+  const [waiting, setWaiting] = useState(false); // joined by link, waiting for the admin
   const readKey = 'chatRead:' + houseId;
   const [dmUnread, setDmUnread] = useState(0);
   const dmKey = (peer) => `dmRead:${houseId}:${peer}`;
@@ -77,8 +79,10 @@ export default function App() {
   useEffect(() => { if (session) refreshPush(); }, [session?.user?.id]);
 
   const loadHouses = useCallback(async () => {
-    const { data } = await supabase.from('members').select('house_id, houses(name)').eq('user_id', session.user.id).eq('active', true);
-    setHouses(data || []);
+    const { data: all } = await supabase.from('members').select('house_id, active, pending, houses(name)').eq('user_id', session.user.id);
+    const data = (all || []).filter((d) => d.active);
+    setWaiting((all || []).some((d) => d.pending));
+    setHouses(data);
     if (data?.length && !data.find((d) => d.house_id === houseId)) setHouseId(data[0].house_id);
   }, [session, houseId]);
   useEffect(() => { if (session) loadHouses(); }, [session]);
@@ -122,6 +126,7 @@ export default function App() {
   if (session === undefined) return <div className="center">سكني KWD</div>;
   if (!session) return <Auth />;
   if (houses === null) return <div className="center">جاري التحميل...</div>;
+  if (!houses.length && waiting && !sessionStorage.getItem('join') && route !== '/new') return <Waiting onRefresh={loadHouses} />;
   if (!houses.length || sessionStorage.getItem('join') || route === '/new') return <Onboard session={session} onDone={(id) => { sessionStorage.removeItem('join'); setHouseId(id); loadHouses(); go('/'); }} />;
   if (!house) return <div className="center">جاري التحميل...</div>;
 

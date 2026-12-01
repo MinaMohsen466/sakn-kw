@@ -50,7 +50,7 @@ export default function Account() {
   }
 
   async function savePw() {
-    if (pw.length < 6) return say('pw', false, 'كلمة السر لازم 6 أحرف على الأقل');
+    if (pw.length < 8) return say('pw', false, 'كلمة السر لازم 8 أحرف على الأقل');
     if (pw !== pw2) return say('pw', false, 'كلمتين السر مو متطابقتين');
     setBusy('pw');
     const { error } = await supabase.auth.updateUser({ password: pw });

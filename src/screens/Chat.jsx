@@ -3,7 +3,7 @@ import { go, useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { Avatar, Header, Icon, Sheet } from '../lib/ui';
 import { ask, notify } from '../lib/dialog';
-import { signedUrl } from '../lib/receipts';
+import { signedUrl, uploadErrorText } from '../lib/receipts';
 import { enablePush, notifyChat, pushState } from '../lib/push';
 
 const ALL = '__all__';
@@ -153,7 +153,7 @@ export default function Chat() {
       if (error) throw error;
       await insert({ kind: isImg ? 'image' : 'file', file_path: path, file_name: file.name, mime: isImg ? 'image/jpeg' : file.type, size_bytes: blob.size, body: text.trim() || null });
       setText('');
-    } catch (e) { notify('ما انرفع الملف: ' + e.message); }
+    } catch (e) { notify('ما انرفع الملف: ' + uploadErrorText(e)); }
     setBusy(false);
   }
   // voice notes: MediaRecorder (Safari records audio/mp4, Chrome audio/webm)

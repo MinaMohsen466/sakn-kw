@@ -5,6 +5,7 @@ const db = {
   members: [
     { house_id: H, user_id: U1, display_name: 'مينا', role: 'admin', phone: '96550001111', rent_weight: 1, room: '1', active: true, joined_at: '1' },
     { house_id: H, user_id: U2, display_name: 'أحمد', role: 'member', phone: '96550002222', rent_weight: 1, room: '2', active: true, joined_at: '2' },
+    { house_id: H, user_id: 'u9', display_name: 'خالد', role: 'member', phone: '96550009999', rent_weight: 1, room: null, active: false, pending: true, joined_at: '4' },
     { house_id: H, user_id: U3, display_name: 'يوسف', role: 'member', phone: '96550003333', rent_weight: 1, room: null, active: true, joined_at: '3' },
   ],
   expenses: [
@@ -31,7 +32,7 @@ const db = {
   ],
   dm_seed: null,
   poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
-  settlements: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
+  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 window.__db = db;
 let n = 0; const id = () => 'id' + (++n);

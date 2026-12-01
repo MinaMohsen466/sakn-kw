@@ -4,7 +4,7 @@ export function computeBalances(members, expenses, splits, settlements) {
   members.forEach((m) => { b[m.user_id] = 0; paid[m.user_id] = 0; });
   expenses.forEach((e) => { b[e.paid_by] = (b[e.paid_by] || 0) + toFils(e.amount); paid[e.paid_by] = (paid[e.paid_by] || 0) + toFils(e.amount); });
   splits.forEach((s) => { b[s.user_id] = (b[s.user_id] || 0) - toFils(s.share); });
-  settlements.forEach((s) => { b[s.from_user] = (b[s.from_user] || 0) + toFils(s.amount); b[s.to_user] = (b[s.to_user] || 0) - toFils(s.amount); });
+  settlements.filter((s) => s.confirmed !== false).forEach((s) => { b[s.from_user] = (b[s.from_user] || 0) + toFils(s.amount); b[s.to_user] = (b[s.to_user] || 0) - toFils(s.amount); });
   return { balances: b, paid };
 }
 export function minimalTransfers(balances) {

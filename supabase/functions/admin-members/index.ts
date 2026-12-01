@@ -12,7 +12,9 @@ const json = (body: unknown, status = 200) =>
 const DOMAIN = "phone.sakn-kw.app";
 const PERMS = ["add_expense", "pay_for_others", "edit_bills", "manage_fund", "upload_docs"];
 const cleanPerms = (p: any) => Object.fromEntries(PERMS.map((k) => [k, !!(p && p[k])]));
-const tempPassword = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+// 8 characters, no look-alikes (0/O, 1/l/I), easy to type from a WhatsApp message
+const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+const tempPassword = () => Array.from(crypto.getRandomValues(new Uint32Array(8)), (n) => ALPHABET[n % ALPHABET.length]).join("");
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -49,9 +51,13 @@ Deno.serve(async (req) => {
       if (!/^[0-9]{10,15}$/.test(phone)) return json({ error: "invalid phone" }, 400);
       if (!name) return json({ error: "name required" }, 400);
       const email = `${phone}@${DOMAIN}`;
-      let { data: uid } = await admin.rpc("user_id_by_email", { e: email });
-      let temp: string | null = null;
-      if (!uid) {
+      const { data: existing } = await admin.rpc("user_id_by_email", { e: email });
+      // Never attach someone's existing account to a house without their consent:
+      // they must join themselves with the invite link (and the admin approves).
+      if (existing) return json({ error: "phone has account", code: "has_account" }, 409);
+      let uid: string;
+      let temp: string;
+      {
         temp = tempPassword();
         const { data, error } = await admin.auth.admin.createUser({
           email, password: temp, email_confirm: true, user_metadata: { phone, email: body.email || null },
@@ -63,18 +69,27 @@ Deno.serve(async (req) => {
         house_id, user_id: uid, display_name: name, phone, email: body.email || null, room: body.room || null, active: true,
         role: body.role === "admin" ? "admin" : "member", perms: cleanPerms(body.perms),
         // A brand-new account stays unverified until its owner signs in and sets a password.
-        ...(temp ? { verified_at: null } : {}),
+        verified_at: null, pending: false,
       }, { onConflict: "house_id,user_id" });
       if (error) return json({ error: error.message }, 400);
-      return json({ user_id: uid, temp_password: temp, existed: !temp });
+      return json({ user_id: uid, temp_password: temp, existed: false });
     }
 
     if (action === "reset_password") {
       const { data: target } = await admin.from("members").select("user_id").eq("house_id", house_id).eq("user_id", body.user_id).maybeSingle();
       if (!target) return json({ error: "not a member" }, 404);
+      if (body.user_id === user.id) return json({ error: "use account page" }, 400);
+      // An admin may only reset a password if they are admin of EVERY house the member belongs to.
+      // Otherwise an admin of one house could take over an account that also belongs to other houses.
+      const { data: theirs } = await admin.from("members").select("house_id").eq("user_id", body.user_id).or("active.eq.true,pending.eq.true");
+      const { data: mine } = await admin.from("members").select("house_id").eq("user_id", user.id).eq("active", true).eq("role", "admin");
+      const mineSet = new Set((mine || []).map((x: any) => x.house_id));
+      if ((theirs || []).some((x: any) => !mineSet.has(x.house_id))) return json({ error: "member of other houses", code: "other_houses" }, 403);
       const temp = tempPassword();
       const { error } = await admin.auth.admin.updateUserById(body.user_id, { password: temp });
       if (error) return json({ error: error.message }, 400);
+      // make them choose their own password again on next sign-in
+      await admin.from("members").update({ verified_at: null }).eq("user_id", body.user_id);
       return json({ temp_password: temp });
     }
     return json({ error: "unknown action" }, 400);

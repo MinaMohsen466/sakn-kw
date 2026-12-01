@@ -8,11 +8,16 @@ import { fmt } from '../lib/money';
 import { Avatar, defaultPerms, Header, Icon, PermsEditor, PERMS, permOf, Sheet, waLink, WaButton } from '../lib/ui';
 import { normalizePhone, prettyPhone } from '../lib/phone';
 
+const ERRS = {
+  has_account: 'هذا الرقم عنده حساب في التطبيق من قبل. أرسل له رابط الدعوة عشان ينضم بنفسه، وبعدها توافق عليه من هنا.',
+  other_houses: 'ما تقدر تعيد تعيين كلمة سر هذا العضو لأنه عضو في سكن ثاني. يقدر يغيّرها بنفسه من صفحة حسابي.',
+  'admin only': 'هذا الإجراء للمدير فقط',
+};
 async function adminCall(body) {
   const { data, error } = await supabase.functions.invoke('admin-members', { body });
   if (error) {
     let msg = error.message;
-    try { msg = (await error.context.json()).error || msg; } catch { /* keep generic message */ }
+    try { const j = await error.context.json(); msg = ERRS[j.code] || ERRS[j.error] || j.error || msg; } catch { /* keep generic message */ }
     throw new Error(msg);
   }
   return data;
@@ -31,7 +36,21 @@ export default function Members() {
   const [funds, setFunds] = useState([]);
   useEffect(() => { supabase.from('funds').select('custodian').eq('house_id', house.id).then(({ data }) => setFunds(data || [])); }, [house.id]);
   const equal = active.every((m) => Number(m.rent_weight) === Number(active[0]?.rent_weight));
-  const former = members.filter((m) => !m.active);
+  const former = members.filter((m) => !m.active && !m.pending);
+  const pending = members.filter((m) => m.pending);
+  async function decide(m, ok) {
+    if (!ok && !await ask(`رفض طلب ${m.display_name}؟`, { danger: true, ok: 'رفض' })) return;
+    const { error } = await supabase.from('members').update(ok ? { active: true, pending: false } : { pending: false }).eq('house_id', house.id).eq('user_id', m.user_id);
+    if (error) return notify(error.message);
+    reload();
+  }
+  async function newLink() {
+    if (!await ask('تغيير رابط الدعوة؟ الرابط القديم بيوقف، وأي أحد عنده الرابط القديم ما يقدر ينضم.', { ok: 'تغيير' })) return;
+    const code = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('');
+    const { error } = await supabase.from('houses').update({ invite_code: code }).eq('id', house.id);
+    if (error) return notify(error.message);
+    reload(); notify('تم تغيير الرابط ✓');
+  }
   return (
     <>
       <Header title="السكن" icon="users" sub={`${house.name} · ${active.length} أعضاء`} right={isAdmin && <button className="ic icl" onClick={() => setAdding(true)} aria-label="إضافة عضو"><Icon n="plus" /></button>} />
@@ -50,7 +69,22 @@ export default function Members() {
             <div className="row" style={{ marginTop: 10, gap: 8 }}>
               <span className="s">أو رابط دعوة:</span>
               <button className="link s" onClick={() => { navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? 'تم النسخ ✓' : <><Icon n="copy" /> نسخ الرابط</>}</button>
+              <button className="link s" onClick={newLink}><Icon n="refresh" /> تغيير الرابط</button>
             </div>
+            <div className="s" style={{ marginTop: 6 }}>اللي ينضم بالرابط ما يدخل السكن إلا بعد ما توافق عليه.</div>
+          </div>
+        )}
+        {isAdmin && pending.length > 0 && (
+          <div className="card" style={{ border: '1.5px solid var(--lime2)' }}>
+            <div className="t" style={{ color: 'var(--g8)', marginBottom: 6 }}>طلبات انضمام ({pending.length})</div>
+            {pending.map((m) => (
+              <div className="li" key={m.user_id}>
+                <Avatar m={m} />
+                <div className="grow"><div className="s" dir="ltr" style={{ textAlign: 'right' }}>{prettyPhone(m.phone)}</div></div>
+                <button className="btn sm l" onClick={() => decide(m, true)}><Icon n="check" />قبول</button>
+                <button className="btn sm o" style={{ color: 'var(--red)' }} onClick={() => decide(m, false)}>رفض</button>
+              </div>
+            ))}
           </div>
         )}
         <div className="card" style={{ padding: '6px 16px' }}>
@@ -106,7 +140,6 @@ function AddMember({ house, onClose, onDone }) {
     try {
       const r = await adminCall({ action: 'add', house_id: house.id, display_name: x.display_name.trim(), phone, room: x.room.trim() || null, email: x.email.trim() || null, role: x.role, perms: x.perms });
       onDone(r.temp_password ? { name: x.display_name.trim(), phone, pw: r.temp_password } : null);
-      if (!r.temp_password) notify('العضو عنده حساب من قبل، تمت إضافته للسكن ويدخل بكلمة السر حقته.');
     } catch (e) { setErr(e.message === 'admin only' ? 'الإضافة للمدير فقط' : e.message); setBusy(false); }
   }
   return (
@@ -135,7 +168,7 @@ function EditMember({ m, me, house, isAdmin, balance, onCreds, onClose, onDone }
     error ? setErr(error.message.includes('only admin') ? 'هذا التعديل للمدير فقط' : error.message) : onDone();
   }
   async function changePw() {
-    if (pw.length < 6) return setErr('كلمة السر لازم 6 أحرف على الأقل');
+    if (pw.length < 8) return setErr('كلمة السر لازم 8 أحرف على الأقل');
     const { error } = await supabase.auth.updateUser({ password: pw });
     if (error) setErr(error.message); else { setPw(''); setErr(''); setMsg('تم تغيير كلمة السر ✓'); }
   }

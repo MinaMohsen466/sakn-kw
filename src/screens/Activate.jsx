@@ -16,7 +16,7 @@ export default function Activate({ me, house, onDone }) {
 
   async function submit(e) {
     e.preventDefault(); setErr('');
-    if (pw.length < 6) return setErr('كلمة السر لازم 6 أحرف على الأقل');
+    if (pw.length < 8) return setErr('كلمة السر لازم 8 أحرف على الأقل');
     if (pw !== pw2) return setErr('كلمتا السر غير متطابقتين');
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: pw });
@@ -41,7 +41,7 @@ export default function Activate({ me, house, onDone }) {
         <div><label className="lbl">رقمك</label><div className="inp" dir="ltr" style={{ fontWeight: 700, background: 'rgba(14,59,46,.04)', display: 'flex', alignItems: 'center' }}>{prettyPhone(me.phone)}</div></div>
         <div><label className="lbl">كلمة السر الجديدة</label>
           <div style={{ position: 'relative' }}>
-            <input className="inp" type={show ? 'text' : 'password'} dir="ltr" required minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" style={{ paddingRight: 48 }} />
+            <input className="inp" type={show ? 'text' : 'password'} dir="ltr" required minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" style={{ paddingRight: 48 }} />
             <button type="button" onClick={() => setShow(!show)} aria-label="إظهار كلمة السر" style={{ position: 'absolute', right: 12, top: 14, color: show ? 'var(--g6)' : 'var(--muted)' }}><Icon n="eye" size={22} /></button>
           </div></div>
         <div><label className="lbl">أعد كتابة كلمة السر</label><input className="inp" type={show ? 'text' : 'password'} dir="ltr" required value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></div>

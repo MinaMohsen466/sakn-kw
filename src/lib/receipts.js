@@ -36,3 +36,11 @@ export async function signedUrl(path, opts) {
   if (error) throw error;
   return data.signedUrl;
 }
+
+// Friendly Arabic text for storage upload errors (type/size limits on the bucket)
+export function uploadErrorText(e) {
+  const m = String(e?.message || e || '');
+  if (/mime|type/i.test(m)) return 'نوع الملف غير مسموح. المسموح: صور، صوت، PDF، Word، Excel، ونص.';
+  if (/size|large|exceed/i.test(m)) return 'الملف أكبر من 20 ميجا';
+  return m;
+}
