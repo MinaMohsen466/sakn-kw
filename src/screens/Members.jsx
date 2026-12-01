@@ -18,7 +18,7 @@ async function adminCall(body) {
   return data;
 }
 const credsText = (name, phone, pw) =>
-  `هلا ${name} 👋\nضفتك في تطبيق سكني KWD لمصاريف السكن.\nالرابط: ${location.origin}\nرقم الدخول: ${phone}\nكلمة السر المؤقتة: ${pw}\nغيّر كلمة السر من: اضغط على اسمك فوق ← حسابي.`;
+  `هلا ${name} 👋\nضفتك في تطبيق سكني KWD لمصاريف السكن.\nالرابط: ${location.origin}\nرقم الدخول: ${phone}\nكلمة السر المؤقتة: ${pw}\nأول ما تدخل بيطلب منك تختار كلمة سر جديدة عشان يتفعّل حسابك.`;
 
 export default function Members() {
   const { house, members, active, me, isAdmin, data, reload } = useHouse();
@@ -58,7 +58,7 @@ export default function Members() {
             <button className="li" key={m.user_id} style={{ width: '100%', textAlign: 'right' }} onClick={() => m.user_id === me.user_id ? (location.hash = '/account') : isAdmin && setEdit({ ...m, rent_weight: String(m.rent_weight) })}>
               <Avatar m={m} />
               <div className="grow">
-                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.role === 'admin' && <span className="pill pl">مدير</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}{isAdmin && m.role !== 'admin' && PERMS.filter((p) => !p.def && permOf(m, p.k)).map((p) => <span key={p.k} className="pill pn">{p.label}</span>)}{isAdmin && m.role !== 'admin' && !permOf(m, 'add_expense') && <span className="pill pr">بدون مصاريف</span>}</div>
+                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.role === 'admin' && <span className="pill pl">مدير</span>}{m.verified_at === null && <span className="pill pa">بانتظار التفعيل</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}{isAdmin && m.role !== 'admin' && PERMS.filter((p) => !p.def && permOf(m, p.k)).map((p) => <span key={p.k} className="pill pn">{p.label}</span>)}{isAdmin && m.role !== 'admin' && !permOf(m, 'add_expense') && <span className="pill pr">بدون مصاريف</span>}</div>
                 <div className="s">{[house.rent_collector === m.user_id && 'محصّل الإيجار', m.room && `غرفة ${m.room}`].filter(Boolean).join(' · ') || ' '}</div>
                 <div className="s" dir="ltr" style={{ textAlign: 'right' }}>{prettyPhone(m.phone)}</div>
               </div>

@@ -62,6 +62,8 @@ Deno.serve(async (req) => {
       const { error } = await admin.from("members").upsert({
         house_id, user_id: uid, display_name: name, phone, email: body.email || null, room: body.room || null, active: true,
         role: body.role === "admin" ? "admin" : "member", perms: cleanPerms(body.perms),
+        // A brand-new account stays unverified until its owner signs in and sets a password.
+        ...(temp ? { verified_at: null } : {}),
       }, { onConflict: "house_id,user_id" });
       if (error) return json({ error: error.message }, 400);
       return json({ user_id: uid, temp_password: temp, existed: !temp });

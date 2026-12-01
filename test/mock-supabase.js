@@ -69,13 +69,14 @@ function q(table) {
   return api;
 }
 const AS = localStorage.getItem('asUser') === '2';
+if (localStorage.getItem('unverified')) db.members.find((m) => m.user_id === U2).verified_at = null;
 const session = AS ? { user: { id: U2, email: '96550002222@phone.sakn-kw.app', user_metadata: {} } } : { user: { id: U1, email: '96550001111@phone.sakn-kw.app', user_metadata: {} } };
 export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,
-  rpc: async () => ({ data: H, error: null }),
+  rpc: async (fn) => { if (fn === 'verify_me') { const m = db.members.find((x) => x.user_id === session.user.id); if (m) m.verified_at = new Date().toISOString(); return { data: null, error: null }; } return { data: H, error: null }; },
   channel: () => { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel: () => {},
-  functions: { invoke: async (_n, { body }) => { if (_n === 'push-notify') return { data: { sent: 0 }, error: null }; if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9' }); return { data: { temp_password: '482913' }, error: null }; } },
+  functions: { invoke: async (_n, { body }) => { if (_n === 'push-notify') return { data: { sent: 0 }, error: null }; if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9', verified_at: null }); return { data: { temp_password: '482913' }, error: null }; } },
   auth: {
     getSession: async () => ({ data: { session: localStorage.getItem('loggedout') ? null : session } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),

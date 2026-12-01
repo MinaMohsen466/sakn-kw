@@ -14,6 +14,7 @@ import Docs from './screens/Docs';
 import Summary from './screens/Summary';
 import Account from './screens/Account';
 import Chat from './screens/Chat';
+import Activate from './screens/Activate';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
 import { refreshPush } from './lib/push';
@@ -110,6 +111,7 @@ export default function App() {
   if (!house) return <div className="center">جاري التحميل...</div>;
 
   const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
+  if (me.verified_at === null) return <Activate me={me} house={house} onDone={reload} />;
   const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, markChatRead };
 
   let Screen = Dashboard, nav = true;
