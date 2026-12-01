@@ -73,7 +73,7 @@ export default function App() {
   if (!house) return <div className="center">جاري التحميل...</div>;
 
   const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
-  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id) };
+  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '' };
 
   let Screen = Dashboard, nav = true;
   if (route === '/add') { Screen = AddExpense; nav = false; }

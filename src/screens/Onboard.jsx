@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { emailToPhone, prettyPhone } from '../lib/phone';
 export default function Onboard({ session, onDone }) {
   const code = sessionStorage.getItem('join');
   const [name, setName] = useState(''); const [house, setHouse] = useState('');
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const phone = emailToPhone(session.user.email) || session.user.user_metadata?.phone || '';
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('');
-    const { data, error } = code ? await supabase.rpc('join_house', { p_code: code, p_display_name: name.trim() }) : await supabase.rpc('create_house', { p_name: house.trim(), p_display_name: name.trim() });
+    const { data, error } = code ? await supabase.rpc('join_house', { p_code: code, p_display_name: name.trim(), p_phone: phone }) : await supabase.rpc('create_house', { p_name: house.trim(), p_display_name: name.trim(), p_phone: phone });
     setBusy(false);
     if (error) { setErr(error.message.includes('invalid code') ? 'رابط الدعوة غير صحيح' : error.message); if (error.message.includes('invalid')) sessionStorage.removeItem('join'); return; }
     onDone(data);
@@ -20,7 +22,7 @@ export default function Onboard({ session, onDone }) {
         {err && <div className="err">{err}</div>}
         <button className="btn" disabled={busy}>{code ? 'انضمام' : 'إنشاء السكن'}</button>
         {code && <button type="button" className="btn o" onClick={() => { sessionStorage.removeItem('join'); location.hash = '/'; location.reload(); }}>إلغاء</button>}
-        <button type="button" className="link" style={{ marginTop: 12 }} onClick={() => supabase.auth.signOut()}>تسجيل خروج ({session.user.email})</button>
+        <button type="button" className="link" style={{ marginTop: 12 }} onClick={() => supabase.auth.signOut()}>تسجيل خروج ({prettyPhone(phone)})</button>
       </form>
     </div>
   );

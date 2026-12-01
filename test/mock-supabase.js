@@ -3,9 +3,9 @@ const U1 = 'u1', U2 = 'u2', U3 = 'u3', H = 'h1';
 const db = {
   houses: [{ id: H, name: 'شقة السالمية', invite_code: 'abc12345', rent_amount: 850, rent_due_day: 1, rent_collector: U1, created_by: U1 }],
   members: [
-    { house_id: H, user_id: U1, display_name: 'مينا', role: 'admin', rent_weight: 1, room: '1', active: true, joined_at: '1' },
-    { house_id: H, user_id: U2, display_name: 'أحمد', role: 'member', rent_weight: 1, room: '2', active: true, joined_at: '2' },
-    { house_id: H, user_id: U3, display_name: 'يوسف', role: 'member', rent_weight: 1, room: null, active: true, joined_at: '3' },
+    { house_id: H, user_id: U1, display_name: 'مينا', role: 'admin', phone: '96550001111', rent_weight: 1, room: '1', active: true, joined_at: '1' },
+    { house_id: H, user_id: U2, display_name: 'أحمد', role: 'member', phone: '96550002222', rent_weight: 1, room: '2', active: true, joined_at: '2' },
+    { house_id: H, user_id: U3, display_name: 'يوسف', role: 'member', phone: '96550003333', rent_weight: 1, room: null, active: true, joined_at: '3' },
   ],
   expenses: [], expense_splits: [], recurring_bills: [{ id: 'b1', house_id: H, name: 'إنترنت زين', category: 'internet', amount: 18, variable: false, day_of_month: 5, payer: U2, active: true }],
   settlements: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
@@ -44,7 +44,7 @@ function q(table) {
   }
   return api;
 }
-const session = { user: { id: U1, email: 'mina@test' } };
+const session = { user: { id: U1, email: '96550001111@phone.sakn-kw.app' } };
 export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,

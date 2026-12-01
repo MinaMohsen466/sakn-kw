@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { fmt, isoDate, monthLabel, monthStart, shortDate, splitFils, toFils, MONTHS } from '../lib/money';
-import { AmountInput, Avatar, FilePick, Header, Sheet, waLink } from '../lib/ui';
+import { AmountInput, Avatar, FilePick, Header, Sheet, waLink, WaButton } from '../lib/ui';
 import { openReceipt, uploadReceipt } from '../lib/receipts';
 
 export default function Rent() {
@@ -110,10 +110,13 @@ export default function Rent() {
             <div className="li" key={x.user_id}>
               <Avatar m={x} />
               <div className="grow"><div className="t">{x.display_name}{x.user_id === me.user_id ? ' (أنت)' : ''}</div><div className="s">{fmt(shareOf(x.user_id) / 1000, { cur: false })}{p?.receipt_path ? ' · ' : ''}{p?.receipt_path && <button className="link s" onClick={() => openReceipt(p.receipt_path)}>📎 إيصال</button>}</div></div>
-              {status(p)}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
+                {status(p)}
+                {(!p || p.status === 'rejected') && x.user_id !== me.user_id && <WaButton phone={x.phone} label="تذكير" text={`هلا ${x.display_name} 👋\nتذكير بإيجار ${monthLabel(m)}: حصتك ${fmt(shareOf(x.user_id) / 1000)}\nارفع إيصال التحويل هنا: ${location.origin}/#/rent`} />}
+              </div>
             </div>); })}
         </div>
-        {unpaid.length > 0 && <a className="btn o" href={waLink(remind)} target="_blank">🔔 تذكير من لم يدفع (واتساب)</a>}
+        {unpaid.length > 0 && <a className="btn o" href={waLink(remind)} target="_blank">🔔 رسالة جماعية لمن لم يدفع</a>}
         <button className="card row" onClick={() => setSheet('archive')}>
           <div className="row" style={{ gap: 10 }}><span style={{ fontSize: 20 }}>🗂️</span><div style={{ textAlign: 'right' }}><div className="t">أرشيف الإيصالات</div><div className="s">كل إيصالات الإيجار حسب الشهر</div></div></div><span className="s">‹</span>
         </button>

@@ -50,4 +50,8 @@ export function AmountInput({ value, onChange, autoFocus }) {
   return <input className="amount" inputMode="decimal" placeholder="0.000" value={value} autoFocus={autoFocus}
     onChange={(e) => { const v = e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9.]/g, ''); if (/^\d*\.?\d{0,3}$/.test(v)) onChange(v); }} />;
 }
-export function waLink(text) { return `https://wa.me/?text=${encodeURIComponent(text)}`; }
+export function waLink(text, phone) { return `https://wa.me/${phone || ''}?text=${encodeURIComponent(text)}`; }
+export function WaButton({ phone, text, label = 'واتساب' }) {
+  if (!phone) return null;
+  return <a className="btn sm g" href={waLink(text, phone)} target="_blank" onClick={(e) => e.stopPropagation()}>💬 {label}</a>;
+}

@@ -3,10 +3,10 @@ import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { computeBalances, minimalTransfers } from '../lib/balances';
 import { fmt, shortDate } from '../lib/money';
-import { Avatar, Header, waLink } from '../lib/ui';
+import { Avatar, Header, waLink, WaButton } from '../lib/ui';
 
 export default function Settle() {
-  const { house, members, me, isAdmin, data, reload, nameOf, memberOf } = useHouse();
+  const { house, members, me, isAdmin, data, reload, nameOf, memberOf, phoneOf } = useHouse();
   const [busy, setBusy] = useState(null);
   const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
   const transfers = minimalTransfers(balances);
@@ -44,7 +44,10 @@ export default function Settle() {
               </div>
               <div className="row" style={{ marginTop: 12 }}>
                 <span className="pill pa">بانتظار الدفع</span>
-                {can && <button className="btn sm g" disabled={busy === i} onClick={() => markPaid(t, i)}>✓ تم الدفع</button>}
+                <div className="row" style={{ gap: 6 }}>
+                  {t.to === me.user_id && <WaButton phone={phoneOf(t.from)} label="تذكير" text={`هلا ${nameOf(t.from)} 👋\nتذكير بتسوية ${house.name}: عليك ${fmt(t.fils / 1000)} لي.\n${location.origin}/#/settle`} />}
+                  {can && <button className="btn sm g" disabled={busy === i} onClick={() => markPaid(t, i)}>✓ تم الدفع</button>}
+                </div>
               </div>
             </div>
           );
