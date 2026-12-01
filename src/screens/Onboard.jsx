@@ -1,3 +1,4 @@
+import { signOut } from '../lib/push';
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { emailToPhone, prettyPhone } from '../lib/phone';
@@ -23,7 +24,7 @@ export default function Onboard({ session, onDone }) {
         <button className="btn l" disabled={busy}>{code ? 'انضمام' : 'إنشاء السكن'}</button>
         </div>
         {code && <button type="button" className="btn o" onClick={() => { sessionStorage.removeItem('join'); location.hash = '/'; location.reload(); }}>إلغاء</button>}
-        <button type="button" className="link" style={{ marginTop: 12 }} onClick={() => supabase.auth.signOut()}>تسجيل خروج ({prettyPhone(phone)})</button>
+        <button type="button" className="link" style={{ marginTop: 12 }} onClick={signOut}>تسجيل خروج ({prettyPhone(phone)})</button>
       </form>
     </div>
   );

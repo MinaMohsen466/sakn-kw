@@ -37,3 +37,15 @@ export async function disablePush() {
   if (sub) { await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
 }
 export const notifyChat = (message_id) => supabase.functions.invoke('push-notify', { body: { message_id } }).catch(() => {});
+// Stop this device's notifications for the signed-in user, then sign out.
+// The browser subscription is kept, so signing in again resumes notifications.
+export async function signOut() {
+  try {
+    if (pushSupported()) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub) await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+    }
+  } catch { /* ignore */ }
+  await supabase.auth.signOut();
+}

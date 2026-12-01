@@ -1,3 +1,4 @@
+import { signOut } from '../lib/push';
 import { ask, notify } from '../lib/dialog';
 import { useState } from 'react';
 import { useHouse } from '../App';
@@ -97,7 +98,7 @@ export default function Account() {
           <button className="btn o" disabled={busy === 'pw'} onClick={savePw}><Icon n="lock" />{busy === 'pw' ? '...' : 'تغيير كلمة السر'}</button>
         </div>
 
-        <button className="btn o" style={{ color: 'var(--red)' }} onClick={() => supabase.auth.signOut()}><Icon n="door" />تسجيل خروج</button>
+        <button className="btn o" style={{ color: 'var(--red)' }} onClick={signOut}><Icon n="door" />تسجيل خروج</button>
       </div>
     </>
   );

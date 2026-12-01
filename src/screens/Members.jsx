@@ -1,3 +1,4 @@
+import { signOut } from '../lib/push';
 import { ask, notify } from '../lib/dialog';
 import { useEffect, useMemo, useState } from 'react';
 import { useHouse } from '../App';
@@ -74,7 +75,7 @@ export default function Members() {
         </div>
         {former.length > 0 && <div className="s" style={{ textAlign: 'center' }}>أعضاء سابقون: {former.map((m) => m.display_name).join('، ')}</div>}
         <button className="btn o" onClick={() => (location.hash = '/new')}><Icon n="plus" />إنشاء سكن آخر</button>
-        <button className="link" onClick={() => supabase.auth.signOut()}>تسجيل خروج ({prettyPhone(me.phone)})</button>
+        <button className="link" onClick={signOut}>تسجيل خروج ({prettyPhone(me.phone)})</button>
       </div>
       {adding && <AddMember house={house} onClose={() => setAdding(false)} onDone={(c) => { setAdding(false); reload(); if (c) setCreds(c); }} />}
       {edit && <EditMember m={edit} me={me} house={house} isAdmin={isAdmin} balance={balances[edit.user_id] || 0} onCreds={setCreds} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload(); }} />}
