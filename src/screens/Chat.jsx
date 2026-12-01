@@ -252,7 +252,7 @@ export default function Chat() {
               {newDay && <div className="chat-day"><span>{dayLabel(m.created_at)}</span></div>}
               <div className={'bubble-row' + (mine ? ' mine' : '')} id={'msg-' + m.id}>
                 <div className={'bubble' + (mine ? ' mine' : '') + (m.kind === 'poll' ? ' wide' : '')} {...longPress(m)}>
-                  {showName && <div className="b-name"><Avatar m={memberOf(m.user_id) || { display_name: '؟' }} size="sm" /></div>}
+                  {showName && <div className="b-name">{memberOf(m.user_id)?.display_name || 'عضو'}{memberOf(m.user_id)?.role === 'admin' && <span>مشرف</span>}</div>}
                   {m.kind === 'image' && <button className="b-img" onClick={() => openFile(m)}>{urls[m.file_path] ? <img src={urls[m.file_path]} alt="" /> : <div className="b-img-ph"><Icon n="camera" /></div>}</button>}
                   {isAudio(m) && <div className="b-voice"><Icon n="mic" />{urls[m.file_path] ? <audio controls preload="metadata" src={urls[m.file_path]} /> : <span className="s">...</span>}</div>}
                   {m.kind === 'file' && !isAudio(m) && <button className="b-file" onClick={() => openFile(m)}><div className="ico"><Icon n="file" /></div><div className="grow" style={{ textAlign: 'right', minWidth: 0 }}><div className="t" style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.file_name || 'مستند'}</div><div className="s">{kb(m.size_bytes)} · اضغط للفتح</div></div></button>}
