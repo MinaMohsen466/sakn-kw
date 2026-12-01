@@ -1,0 +1,58 @@
+// In-memory mock of the subset of supabase-js used by the app, for UI smoke tests.
+const U1 = 'u1', U2 = 'u2', U3 = 'u3', H = 'h1';
+const db = {
+  houses: [{ id: H, name: 'شقة السالمية', invite_code: 'abc12345', rent_amount: 850, rent_due_day: 1, rent_collector: U1, created_by: U1 }],
+  members: [
+    { house_id: H, user_id: U1, display_name: 'مينا', role: 'admin', rent_weight: 1, room: '1', active: true, joined_at: '1' },
+    { house_id: H, user_id: U2, display_name: 'أحمد', role: 'member', rent_weight: 1, room: '2', active: true, joined_at: '2' },
+    { house_id: H, user_id: U3, display_name: 'يوسف', role: 'member', rent_weight: 1, room: null, active: true, joined_at: '3' },
+  ],
+  expenses: [], expense_splits: [], recurring_bills: [{ id: 'b1', house_id: H, name: 'إنترنت زين', category: 'internet', amount: 18, variable: false, day_of_month: 5, payer: U2, active: true }],
+  settlements: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
+};
+window.__db = db;
+let n = 0; const id = () => 'id' + (++n);
+function q(table) {
+  let rows = null, filters = [], op = 'select', payload = null, single = false, sel = '*';
+  const api = {
+    select(s) { if (op === 'select') sel = s || '*'; else sel = s || '*'; return api; },
+    eq(k, v) { filters.push((r) => r[k] === v); return api; },
+    in(k, vs) { filters.push((r) => vs.includes(r[k])); return api; },
+    order() { return api; },
+    single() { single = true; return api; },
+    insert(p) { op = 'insert'; payload = p; return api; },
+    update(p) { op = 'update'; payload = p; return api; },
+    delete() { op = 'delete'; return api; },
+    then(res, rej) { return Promise.resolve(run()).then(res, rej); },
+  };
+  function run() {
+    const t = db[table];
+    if (op === 'insert') {
+      const arr = (Array.isArray(payload) ? payload : [payload]).map((p) => ({ id: id(), created_at: new Date().toISOString(), created_by: U1, by_user: U1, ...p }));
+      t.push(...arr); return { data: single ? arr[0] : arr, error: null };
+    }
+    let out = t.filter((r) => filters.every((f) => f(r)));
+    if (op === 'update') { out.forEach((r) => Object.assign(r, payload)); return { data: out, error: null }; }
+    if (op === 'delete') { db[table] = t.filter((r) => !out.includes(r)); if (table === 'expenses') db.expense_splits = db.expense_splits.filter((s) => db.expenses.some((e) => e.id === s.expense_id)); return { data: null, error: null }; }
+    out = out.map((r) => {
+      const x = { ...r };
+      if (table === 'expenses' && sel.includes('expense_splits')) x.expense_splits = db.expense_splits.filter((s) => s.expense_id === r.id);
+      if (table === 'members' && sel.includes('houses')) x.houses = db.houses.find((h) => h.id === r.house_id);
+      return x;
+    });
+    return { data: single ? out[0] : out, error: single && !out[0] ? { message: 'not found' } : null };
+  }
+  return api;
+}
+const session = { user: { id: U1, email: 'mina@test' } };
+export const SUPABASE_URL = 'mock';
+export const supabase = {
+  from: q,
+  rpc: async () => ({ data: H, error: null }),
+  auth: {
+    getSession: async () => ({ data: { session: localStorage.getItem('loggedout') ? null : session } }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    signOut: async () => {}, signInWithPassword: async () => ({ data: {}, error: null }), signUp: async () => ({ data: {}, error: null }),
+  },
+  storage: { from: () => ({ upload: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'about:blank' } }) }) },
+};

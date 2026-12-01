@@ -1,0 +1,100 @@
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+import Auth from './screens/Auth';
+import Onboard from './screens/Onboard';
+import Dashboard from './screens/Dashboard';
+import AddExpense from './screens/AddExpense';
+import Expenses from './screens/Expenses';
+import Bills from './screens/Bills';
+import Settle from './screens/Settle';
+import Fund from './screens/Fund';
+import Rent from './screens/Rent';
+import Members from './screens/Members';
+
+const Ctx = createContext(null);
+export const useHouse = () => useContext(Ctx);
+
+function useRoute() {
+  const get = () => (location.hash.replace(/^#/, '') || '/');
+  const [r, setR] = useState(get());
+  useEffect(() => { const f = () => { setR(get()); window.scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  return r;
+}
+export const go = (p) => { location.hash = p; };
+
+const NAV = [
+  ['/', '🏠', 'الرئيسية'], ['/expenses', '🧾', 'المصاريف'], ['/rent', '🔑', 'الإيجار'], ['/fund', '💼', 'الصندوق'], ['/members', '👥', 'الأعضاء'],
+];
+
+export default function App() {
+  const [session, setSession] = useState(undefined);
+  const [houses, setHouses] = useState(null);
+  const [houseId, setHouseId] = useState(localStorage.getItem('house'));
+  const [house, setHouse] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [data, setData] = useState({ expenses: [], splits: [], settlements: [] });
+  const route = useRoute();
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const loadHouses = useCallback(async () => {
+    const { data } = await supabase.from('members').select('house_id, houses(name)').eq('user_id', session.user.id).eq('active', true);
+    setHouses(data || []);
+    if (data?.length && !data.find((d) => d.house_id === houseId)) setHouseId(data[0].house_id);
+  }, [session, houseId]);
+  useEffect(() => { if (session) loadHouses(); }, [session]);
+
+  const reload = useCallback(async () => {
+    if (!houseId) return;
+    const [h, m, e, s] = await Promise.all([
+      supabase.from('houses').select('*').eq('id', houseId).single(),
+      supabase.from('members').select('*').eq('house_id', houseId).order('joined_at'),
+      supabase.from('expenses').select('*, expense_splits(user_id, share)').eq('house_id', houseId).order('spent_on', { ascending: false }).order('created_at', { ascending: false }),
+      supabase.from('settlements').select('*').eq('house_id', houseId).order('created_at', { ascending: false }),
+    ]);
+    if (h.error) { localStorage.removeItem('house'); setHouseId(null); return; }
+    setHouse(h.data); setMembers(m.data || []);
+    const ex = e.data || [];
+    setData({ expenses: ex, splits: ex.flatMap((x) => x.expense_splits.map((sp) => ({ ...sp, expense_id: x.id }))), settlements: s.data || [] });
+  }, [houseId]);
+  useEffect(() => { if (houseId) { localStorage.setItem('house', houseId); reload(); } }, [houseId, reload]);
+
+  const joinMatch = route.match(/^\/join\/(\w+)/);
+  if (joinMatch) sessionStorage.setItem('join', joinMatch[1]);
+
+  if (session === undefined) return <div className="center">...</div>;
+  if (!session) return <Auth />;
+  if (houses === null) return <div className="center">جاري التحميل...</div>;
+  if (!houses.length || sessionStorage.getItem('join') || route === '/new') return <Onboard session={session} onDone={(id) => { sessionStorage.removeItem('join'); setHouseId(id); loadHouses(); go('/'); }} />;
+  if (!house) return <div className="center">جاري التحميل...</div>;
+
+  const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
+  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id) };
+
+  let Screen = Dashboard, nav = true;
+  if (route === '/add') { Screen = AddExpense; nav = false; }
+  else if (route === '/expenses') Screen = Expenses;
+  else if (route === '/bills') Screen = Bills;
+  else if (route === '/settle') Screen = Settle;
+  else if (route === '/fund') Screen = Fund;
+  else if (route === '/rent') Screen = Rent;
+  else if (route === '/members') Screen = Members;
+  const base = '/' + (route.split('/')[1] || '');
+
+  return (
+    <Ctx.Provider value={ctx}>
+      <div className={'app' + (nav ? '' : ' nonav')}>
+        <Screen />
+        {nav && (
+          <nav className="nav">
+            {NAV.map(([p, i, l]) => <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') ? 'on' : ''}><b>{i}</b>{l}</a>)}
+          </nav>
+        )}
+      </div>
+    </Ctx.Provider>
+  );
+}
