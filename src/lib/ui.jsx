@@ -17,7 +17,7 @@ export const CATEGORIES = [
 export const catOf = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
 export function Header({ title, sub, onBack, right }) {
   return (
-    <div className="hdr">
+    <div className="hdr sticky">
       {onBack && <button className="ic icl" onClick={onBack}>→</button>}
       <div style={{ flex: 1 }}><h1>{title}</h1>{sub && <div className="sub">{sub}</div>}</div>
       {right}

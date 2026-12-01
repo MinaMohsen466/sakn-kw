@@ -11,6 +11,9 @@ button{border:0;background:none;cursor:pointer}
 h2{font-size:18px;font-weight:800}
 .sub{font-size:13px;color:var(--muted)}
 .navyhdr{background:var(--navy);color:#fff;border-radius:0 0 24px 24px}
+.sticky{position:sticky;top:0;z-index:9;background:var(--bg)}
+.navyhdr.sticky{background:var(--navy);box-shadow:0 6px 16px rgba(27,51,88,.18)}
+.hdr.sticky{box-shadow:0 1px 0 var(--line)}
 .navyhdr .sub{color:#B9C7DD}
 .ic{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;color:inherit}
 .icl{background:#fff;border:1px solid var(--line);color:var(--navy)}

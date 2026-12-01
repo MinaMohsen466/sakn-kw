@@ -49,10 +49,11 @@ export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,
   rpc: async () => ({ data: H, error: null }),
+  functions: { invoke: async (_n, { body }) => { if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9' }); return { data: { temp_password: '482913' }, error: null }; } },
   auth: {
     getSession: async () => ({ data: { session: localStorage.getItem('loggedout') ? null : session } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-    signOut: async () => {}, signInWithPassword: async () => ({ data: {}, error: null }), signUp: async () => ({ data: {}, error: null }),
+    signOut: async () => {}, updateUser: async () => ({ error: null }), signInWithPassword: async () => ({ data: {}, error: null }), signUp: async () => ({ data: {}, error: null }),
   },
   storage: { from: () => ({ upload: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'about:blank' } }) }) },
 };

@@ -8,7 +8,7 @@ export default function Onboard({ session, onDone }) {
   const phone = emailToPhone(session.user.email) || session.user.user_metadata?.phone || '';
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('');
-    const { data, error } = code ? await supabase.rpc('join_house', { p_code: code, p_display_name: name.trim(), p_phone: phone }) : await supabase.rpc('create_house', { p_name: house.trim(), p_display_name: name.trim(), p_phone: phone });
+    const { data, error } = code ? await supabase.rpc('join_house', { p_code: code, p_display_name: name.trim(), p_phone: phone, p_email: session.user.user_metadata?.email || null }) : await supabase.rpc('create_house', { p_name: house.trim(), p_display_name: name.trim(), p_phone: phone, p_email: session.user.user_metadata?.email || null });
     setBusy(false);
     if (error) { setErr(error.message.includes('invalid code') ? 'رابط الدعوة غير صحيح' : error.message); if (error.message.includes('invalid')) sessionStorage.removeItem('join'); return; }
     onDone(data);

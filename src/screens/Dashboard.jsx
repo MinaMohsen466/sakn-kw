@@ -20,7 +20,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <div className="navyhdr">
+      <div className="navyhdr sticky">
         <div className="hdr">
           <div style={{ flex: 1 }}>
             {houses.length > 1 ? (
@@ -35,7 +35,7 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        <div style={{ padding: '0 20px 22px' }}>
+        <div style={{ padding: '0 20px 18px' }}>
           <div className="sub">إجمالي مصاريف الشهر{toFils(house.rent_amount) ? ' (مع الإيجار)' : ''}</div>
           <div className="big" style={{ color: '#fff' }}>{fmt(totalFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
           <div className="row sub" style={{ marginTop: 8 }}>
