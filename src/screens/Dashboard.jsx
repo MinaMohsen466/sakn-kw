@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { DayHourglass } from '../lib/hourglass';
 import { useHouse, go } from '../App';
 import { computeBalances } from '../lib/balances';
 import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
@@ -83,6 +84,7 @@ export default function Dashboard() {
           <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>
         </div>
 
+        <DayHourglass />
         <InstallTip />
 
         <div className="sec">أرصدة الأعضاء<a href="#/settle">التسويات</a></div>
