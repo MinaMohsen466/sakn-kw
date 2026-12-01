@@ -10,13 +10,13 @@ function png(S) {
     raw[y * (S * 3 + 1)] = 0;
     for (let x = 0; x < S; x++) {
       const u = x / S, v = y / S;
-      let c = [27 + (42 - 27) * (u + v) / 2, 51 + (74 - 51) * (u + v) / 2, 88 + (122 - 88) * (u + v) / 2];
+      const g = (u + v) / 2; let c = [20 + (8 - 20) * g, 82 + (42 - 82) * g, 64 + (32 - 64) * g];
       const roof = inTri(u, v);
       const body = u >= 0.29 && u <= 0.71 && v >= 0.45 && v <= 0.72;
       const door = u >= 0.45 && u <= 0.55 && v >= 0.58 && v <= 0.72;
       const bar = u >= 0.29 && u <= 0.71 && v >= 0.77 && v <= 0.81;
       if ((roof || body) && !door) c = [255, 255, 255];
-      if (bar) c = [95, 211, 155];
+      if (bar) c = [198, 243, 107];
       const o = y * (S * 3 + 1) + 1 + x * 3; raw[o] = c[0]; raw[o + 1] = c[1]; raw[o + 2] = c[2];
     }
   }
@@ -24,5 +24,5 @@ function png(S) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 mkdirSync('public', { recursive: true });
-for (const s of [192, 512]) writeFileSync(`public/icon-${s}.png`, png(s));
+for (const s of [180, 192, 512]) writeFileSync(`public/icon-${s}.png`, png(s));
 console.log('icons generated');

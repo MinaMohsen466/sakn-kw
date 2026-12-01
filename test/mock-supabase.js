@@ -19,6 +19,13 @@ const db = {
   ], recurring_bills: [{ id: 'b1', house_id: H, name: 'إنترنت زين', category: 'internet', amount: 18, variable: false, day_of_month: 5, payer: U2, active: true }],
   rent_changes: [{ id: 'rc0', house_id: H, from_month: '2000-01-01', amount: 850 }, { id: 'rc1', house_id: H, from_month: (() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 1); return d.toISOString().slice(0, 8) + '01'; })(), amount: 900, note: 'تجديد العقد' }],
   house_docs: [{ id: 'd1', house_id: H, title: 'عقد الإيجار 2026', path: 'h/docs/a.pdf', mime: 'application/pdf', size_bytes: 482000, uploaded_by: U1, created_at: new Date().toISOString() }, { id: 'd2', house_id: H, title: 'بطاقة الكهرباء', path: 'h/docs/b.jpg', mime: 'image/jpeg', size_bytes: 120000, uploaded_by: U2, created_at: new Date().toISOString() }],
+  chat_messages: [
+    { id: 'c1', house_id: H, user_id: U2, kind: 'text', body: 'السلام عليكم شباب، الجمعة مين يطبخ؟', created_at: new Date(Date.now() - 3600e3).toISOString() },
+    { id: 'c2', house_id: H, user_id: U1, kind: 'poll', body: 'وش نطبخ الجمعة؟', poll: { options: ['برياني', 'مكبوس', 'باستا'], multi: false }, created_at: new Date(Date.now() - 3000e3).toISOString() },
+    { id: 'c3', house_id: H, user_id: U3, kind: 'file', file_path: 'h/chat/x.pdf', file_name: 'فاتورة الكهرباء نوفمبر.pdf', size_bytes: 220000, created_at: new Date(Date.now() - 1200e3).toISOString() },
+    { id: 'c4', house_id: H, user_id: U1, kind: 'text', body: 'تمام، صوّتوا 👆', created_at: new Date(Date.now() - 600e3).toISOString() },
+  ],
+  poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
   settlements: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 window.__db = db;
@@ -26,8 +33,11 @@ let n = 0; const id = () => 'id' + (++n);
 function q(table) {
   let rows = null, filters = [], op = 'select', payload = null, single = false, sel = '*';
   const api = {
-    select(s) { if (op === 'select') sel = s || '*'; else sel = s || '*'; return api; },
+    select(s, o) { if (o && o.head) { api._head = true; } if (op === 'select') sel = s || '*'; else sel = s || '*'; return api; },
     eq(k, v) { filters.push((r) => r[k] === v); return api; },
+    neq(k, v) { filters.push((r) => r[k] !== v); return api; },
+    gt(k, v) { filters.push((r) => r[k] > v); return api; },
+    limit() { return api; },
     in(k, vs) { filters.push((r) => vs.includes(r[k])); return api; },
     order() { return api; },
     single() { single = true; return api; },
@@ -51,6 +61,7 @@ function q(table) {
       if (table === 'members' && sel.includes('houses')) x.houses = db.houses.find((h) => h.id === r.house_id);
       return x;
     });
+    if (api._head) return { count: out.length, data: null, error: null };
     return { data: single ? out[0] : out, error: single && !out[0] ? { message: 'not found' } : null };
   }
   return api;
@@ -61,6 +72,7 @@ export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,
   rpc: async () => ({ data: H, error: null }),
+  channel: () => { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel: () => {},
   functions: { invoke: async (_n, { body }) => { if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9' }); return { data: { temp_password: '482913' }, error: null }; } },
   auth: {
     getSession: async () => ({ data: { session: localStorage.getItem('loggedout') ? null : session } }),

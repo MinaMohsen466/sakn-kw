@@ -6,6 +6,23 @@ import { Avatar, CatIcon, catOf, Crystal, Icon } from '../lib/ui';
 
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'صباح الخير' : 'مساء الخير'; }
 
+const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+function InstallTip() {
+  const [hide, setHide] = useState(() => standalone() || localStorage.getItem('installTip') === 'off');
+  if (hide) return null;
+  return (
+    <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+      <div className="ico hl"><Icon n="download" /></div>
+      <div className="grow">
+        <div className="t">ثبّت التطبيق على شاشة جوالك</div>
+        <div className="s" style={{ marginTop: 2, lineHeight: 1.7 }}>{isIOS() ? 'من Safari: اضغط زر المشاركة (المربع والسهم) تحت ← "إضافة إلى الشاشة الرئيسية" ← إضافة.' : 'من Chrome: اضغط ⋮ فوق ← "إضافة إلى الشاشة الرئيسية" أو "تثبيت التطبيق".'}</div>
+      </div>
+      <button onClick={() => { localStorage.setItem('installTip', 'off'); setHide(true); }} aria-label="إخفاء" style={{ color: 'var(--muted)' }}><Icon n="x" /></button>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor, can } = useHouse();
   const [m, setM] = useState(monthStart());
@@ -65,6 +82,8 @@ export default function Dashboard() {
           <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
           <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>
         </div>
+
+        <InstallTip />
 
         <div className="sec">أرصدة الأعضاء<a href="#/settle">التسويات</a></div>
         <div className="card" style={{ padding: '6px 16px' }}>

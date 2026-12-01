@@ -13,6 +13,7 @@ import Members from './screens/Members';
 import Docs from './screens/Docs';
 import Summary from './screens/Summary';
 import Account from './screens/Account';
+import Chat from './screens/Chat';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
 import { isoDate, monthStart } from './lib/money';
@@ -38,7 +39,7 @@ function useRoute() {
 export const go = (p) => { location.hash = p; };
 
 const NAV = [
-  ['/', 'home', 'الرئيسية'], ['/expenses', 'receipt', 'المصاريف'], ['/add', 'plus', ''], ['/rent', 'key', 'الإيجار'], ['/members', 'users', 'السكن'],
+  ['/', 'home', 'الرئيسية'], ['/expenses', 'receipt', 'المصاريف'], ['/add', 'plus', ''], ['/chat', 'chat', 'الدردشة'], ['/members', 'users', 'السكن'],
 ];
 
 export default function App() {
@@ -49,6 +50,9 @@ export default function App() {
   const [members, setMembers] = useState([]);
   const [data, setData] = useState({ expenses: [], splits: [], settlements: [] });
   const [rentChanges, setRentChanges] = useState([]);
+  const [unread, setUnread] = useState(0);
+  const readKey = 'chatRead:' + houseId;
+  const markChatRead = useCallback(() => { localStorage.setItem(readKey, new Date().toISOString()); setUnread(0); }, [readKey]);
   const route = useRoute();
 
   useEffect(() => {
@@ -81,6 +85,19 @@ export default function App() {
   }, [houseId]);
   useEffect(() => { if (houseId) { localStorage.setItem('house', houseId); reload(); } }, [houseId, reload]);
 
+  // unread chat messages: count on load, then listen for new ones
+  useEffect(() => {
+    if (!houseId || !session) return;
+    const since = localStorage.getItem('chatRead:' + houseId) || '1970-01-01';
+    supabase.from('chat_messages').select('id', { count: 'exact', head: true }).eq('house_id', houseId).neq('user_id', session.user.id).gt('created_at', since)
+      .then(({ count }) => setUnread(count || 0));
+    const ch = supabase.channel('unread-' + houseId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${houseId}` }, (p) => {
+        if (p.new.user_id !== session.user.id && !location.hash.startsWith('#/chat')) setUnread((n) => n + 1);
+      }).subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [houseId, session]);
+
   const joinMatch = route.match(/^\/join\/(\w+)/);
   if (joinMatch) sessionStorage.setItem('join', joinMatch[1]);
 
@@ -91,7 +108,7 @@ export default function App() {
   if (!house) return <div className="center">جاري التحميل...</div>;
 
   const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
-  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k) };
+  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, markChatRead };
 
   let Screen = Dashboard, nav = true;
   if (route === '/add') { Screen = AddExpense; nav = false; }
@@ -104,6 +121,7 @@ export default function App() {
   else if (route === '/docs') Screen = Docs;
   else if (route.startsWith('/summary')) Screen = Summary;
   else if (route === '/account') Screen = Account;
+  else if (route === '/chat') Screen = Chat;
   const base = '/' + ((route.split('/')[1] || '').split('?')[0]);
 
   return (
@@ -115,7 +133,7 @@ export default function App() {
           <nav className="nav">
             {NAV.filter(([p]) => p !== '/add' || ctx.can('add_expense')).map(([p, i, l]) => p === '/add'
               ? <a key={p} href="#/add" className="fab" aria-label="إضافة مصروف"><Icon n={i} /></a>
-              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && (base === '/fund' || base === '/docs')) ? 'on' : ''}><Icon n={i} />{l}</a>)}
+              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && (base === '/fund' || base === '/docs' || base === '/rent')) ? 'on' : ''}><Icon n={i} />{l}{p === '/chat' && unread > 0 && base !== '/chat' && <span className="badge">{unread > 99 ? '99+' : unread}</span>}</a>)}
           </nav>
         )}
       </div>
