@@ -1,39 +1,29 @@
 import { useEffect, useState } from 'react';
 
-// A sand timer for the rest of the day: the top holds what is left until midnight,
-// the bottom what has passed. Updates every 30 seconds.
-export function DayHourglass() {
+// Small sand timer for the header: the top holds what is left of the day, the bottom what has passed.
+export function DayChip() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30e3); return () => clearInterval(t); }, []);
   const start = new Date(now); start.setHours(0, 0, 0, 0);
-  const left = Math.max(0, 864e5 - (now - start)); // ms until midnight
+  const left = Math.max(0, 864e5 - (now - start));
   const r = left / 864e5;
   const h = Math.floor(left / 36e5), m = Math.floor((left % 36e5) / 6e4);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const daysLeft = monthEnd.getDate() - now.getDate();
-  const day = now.toLocaleDateString('ar-KW-u-nu-latn', { weekday: 'long' });
-  const H = 36; // height of each bulb in the drawing
+  const H = 15, top = H * r, bot = H * (1 - r);
   return (
-    <div className="card hg">
-      <svg viewBox="0 0 64 96" className="hg-svg" aria-hidden="true">
+    <div className="day-chip" title={`باقي ${h} ساعة و${m} دقيقة على نهاية اليوم`}>
+      <svg viewBox="0 0 28 40" className="day-hg" aria-hidden="true">
         <defs>
-          <clipPath id="hgTop"><path d="M12 10 H52 C52 30 38 38 33.5 46 H30.5 C26 38 12 30 12 10 Z" /></clipPath>
-          <clipPath id="hgBot"><path d="M30.5 50 H33.5 C38 58 52 66 52 86 H12 C12 66 26 58 30.5 50 Z" /></clipPath>
-          <linearGradient id="hgSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#D9FF8F" /><stop offset="1" stopColor="#A8E04A" /></linearGradient>
+          <clipPath id="dcT"><path d="M6 5 H22 C22 13 16 16 14.6 20 H13.4 C12 16 6 13 6 5 Z" /></clipPath>
+          <clipPath id="dcB"><path d="M13.4 20 H14.6 C16 24 22 27 22 35 H6 C6 27 12 24 13.4 20 Z" /></clipPath>
         </defs>
-        <rect x="6" y="4" width="52" height="6" rx="3" className="hg-cap" />
-        <rect x="6" y="86" width="52" height="6" rx="3" className="hg-cap" />
-        <g clipPath="url(#hgTop)"><rect x="0" y={46 - H * r} width="64" height={H * r + 1} fill="url(#hgSand)" /></g>
-        <g clipPath="url(#hgBot)"><rect x="0" y={86 - H * (1 - r)} width="64" height={H * (1 - r) + 1} fill="url(#hgSand)" /></g>
-        {r > 0 && <line x1="32" y1="46" x2="32" y2={86 - H * (1 - r)} className="hg-stream" />}
-        <path d="M12 10 H52 C52 30 38 38 33.5 46 V50 C38 58 52 66 52 86 H12 C12 66 26 58 30.5 50 V46 C26 38 12 30 12 10 Z" className="hg-glass" />
+        <rect x="3" y="2" width="22" height="3" rx="1.5" fill="#0E3B2E" />
+        <rect x="3" y="35" width="22" height="3" rx="1.5" fill="#0E3B2E" />
+        <g clipPath="url(#dcT)"><rect x="0" y={20 - top} width="28" height={top + 0.5} fill="#B8EC5A" /></g>
+        <g clipPath="url(#dcB)"><rect x="0" y={35 - bot} width="28" height={bot + 0.5} fill="#A8E04A" /></g>
+        {r > 0 && <line x1="14" y1="20" x2="14" y2={35 - bot} className="day-stream" />}
+        <path d="M6 5 H22 C22 13 16 16 14.6 20 C16 24 22 27 22 35 H6 C6 27 12 24 13.4 20 C12 16 6 13 6 5 Z" fill="none" stroke="#1F5A45" strokeWidth="1.4" strokeLinejoin="round" />
       </svg>
-      <div className="grow">
-        <div className="s">باقي على نهاية {day}</div>
-        <div className="hg-time">{h > 0 && <>{h}<small>{h === 1 ? 'ساعة' : h <= 10 ? 'ساعات' : 'ساعة'}</small></>}{h > 0 && m > 0 && <small>و</small>}{(m > 0 || h === 0) && <>{m}<small>دقيقة</small></>}</div>
-        <div className="hg-bar"><i style={{ width: `${(1 - r) * 100}%` }} /></div>
-        <div className="s" style={{ marginTop: 6 }}>{daysLeft === 0 ? 'اليوم آخر يوم في الشهر' : `وباقي ${daysLeft} ${daysLeft === 1 ? 'يوم' : daysLeft <= 10 ? 'أيام' : 'يوم'} على نهاية الشهر`}</div>
-      </div>
+      <div><b>{h}<small>س</small> {m}<small>د</small></b><span>باقي على اليوم</span></div>
     </div>
   );
 }

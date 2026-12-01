@@ -204,14 +204,19 @@ select.inp{appearance:none}
 .dm-bot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
 .dm-prev{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-empty{margin:auto 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 20px}.chat-empty .i{width:34px;height:34px;color:var(--g6)}
-/* day hourglass */
-.hg{display:flex;align-items:center;gap:16px;padding:14px 18px}
-.hg-svg{width:64px;height:96px;flex-shrink:0;filter:drop-shadow(0 6px 12px rgba(14,59,46,.18))}
-.hg-cap{fill:var(--g8)}
-.hg-glass{fill:rgba(255,255,255,.25);stroke:var(--g7);stroke-width:2;stroke-linejoin:round}
-.hg-stream{stroke:#B8EC5A;stroke-width:1.6;stroke-dasharray:2 3;animation:hg-fall .6s linear infinite}
-@keyframes hg-fall{to{stroke-dashoffset:-5}}
-.hg-time{font-size:30px;font-weight:800;color:var(--g8);line-height:1.2;text-align:right}
-.hg-time small{font-size:14px;font-weight:700;color:var(--muted);margin:0 5px}
-.hg-bar{height:6px;border-radius:6px;background:rgba(14,59,46,.08);overflow:hidden;margin-top:6px}
-.hg-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--lime2),var(--g6))}
+/* day hourglass chip (header) */
+.day-chip{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.75);border:1px solid rgba(14,59,46,.08);border-radius:14px;padding:4px 10px 4px 6px}
+.day-hg{width:18px;height:26px}
+.day-stream{stroke:#9AD63E;stroke-width:1.2;stroke-dasharray:1.5 2;animation:hg-fall .6s linear infinite}
+@keyframes hg-fall{to{stroke-dashoffset:-3.5}}
+.day-chip b{display:block;font-size:13.5px;font-weight:800;color:var(--g8);line-height:1.1;white-space:nowrap}
+.day-chip small{font-size:10.5px;color:var(--muted);margin-inline-start:1px}
+.day-chip span{display:block;font-size:9.5px;color:var(--muted);white-space:nowrap}
+/* pull to refresh */
+html,body{overscroll-behavior-y:contain}
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:70;pointer-events:none;transition:transform .25s ease;opacity:0}
+.ptr.on{opacity:1}
+.ptr-pill{display:flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:6px 12px 6px 8px;box-shadow:0 8px 22px rgba(14,59,46,.18);font-size:12.5px;font-weight:800;color:var(--g8);white-space:nowrap}
+.ptr-hg{width:22px;height:32px}
+.ptr-hg.spin{animation:ptr-flip 1.1s cubic-bezier(.6,0,.3,1) infinite}
+@keyframes ptr-flip{0%,45%{transform:rotate(0)}55%,100%{transform:rotate(180deg)}}

@@ -17,6 +17,7 @@ import Chat from './screens/Chat';
 import Activate from './screens/Activate';
 import Dms from './screens/Dms';
 import Waiting from './screens/Waiting';
+import { PullToRefresh } from './lib/pull';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
 import { refreshPush } from './lib/push';
@@ -135,6 +136,7 @@ export default function App() {
   const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, dmUnread, markChatRead };
 
   let Screen = Dashboard, nav = true;
+  const refreshAll = async () => { await Promise.all([reload(), countDm()]); };
   if (route === '/add') { Screen = AddExpense; nav = false; }
   else if (route === '/expenses') Screen = Expenses;
   else if (route === '/bills') Screen = Bills;
@@ -152,6 +154,7 @@ export default function App() {
   return (
     <Ctx.Provider value={ctx}>
       <div className={'app' + (nav ? '' : ' nonav')}>
+        <PullToRefresh onRefresh={refreshAll} />
         <Screen key={route} />
         <Dialogs />
         {nav && (

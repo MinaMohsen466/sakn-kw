@@ -76,7 +76,8 @@ export default function Chat() {
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, (p) => setMsgs((l) => l && l.filter((x) => x.id !== p.old.id)))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes', filter: `house_id=eq.${house.id}` }, () => supabase.from('poll_votes').select('*').eq('house_id', house.id).then(({ data }) => setVotes(data || [])))
       .subscribe();
-    return () => { supabase.removeChannel(ch); };
+    window.addEventListener('app:refresh', load);
+    return () => { supabase.removeChannel(ch); window.removeEventListener('app:refresh', load); };
   }, [house.id, peer]);
 
   useEffect(() => {
