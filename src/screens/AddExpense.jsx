@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useHouse, go } from '../App';
 import { supabase } from '../lib/supabase';
 import { fmt, splitFils, toFils, isoDate } from '../lib/money';
-import { AmountInput, Avatar, CATEGORIES, colorFor, FilePick, Header, Icon } from '../lib/ui';
+import { AmountInput, Avatar, CATEGORIES, FilePick, Header, Icon } from '../lib/ui';
 import { uploadReceipt } from '../lib/receipts';
 
 export default function AddExpense() {
@@ -56,7 +56,7 @@ export default function AddExpense() {
         </div>
         <div>
           <span className="lbl">من دفع؟</span>
-          <div className="chips">{active.map((m) => <button key={m.user_id} className={'chip av' + (payer === m.user_id ? ' on' : '')} onClick={() => setPayer(m.user_id)} style={{ background: colorFor(m.user_id) }}>{m.display_name}</button>)}</div>
+          <div className="chips">{active.map((m) => <button key={m.user_id} className={'chip av' + (payer === m.user_id ? ' on' : '')} onClick={() => setPayer(m.user_id)}>{m.display_name}</button>)}</div>
         </div>
         <div>
           <span className="lbl">طريقة التقسيم</span>

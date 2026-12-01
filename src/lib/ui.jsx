@@ -7,7 +7,7 @@ export const firstName = (n = '') => n.trim().split(/\s+/)[0] || '؟';
 // Name badge: shows the member's first name instead of a single letter
 export function Avatar({ m, size, style }) {
   const cls = size === 'lg' ? ' lg' : size === 'sm' || (typeof size === 'number' && size < 32) ? ' sm' : '';
-  return <span className={'av' + cls} style={{ background: colorFor(m?.user_id), ...style }} title={m?.display_name}>{firstName(m?.display_name)}</span>;
+  return <span className={'av' + cls} style={style} title={m?.display_name}>{firstName(m?.display_name)}</span>;
 }
 const GEMS = {
   gem: (u) => <><polygon points="60,0 100,30 85,110 35,110 20,30" fill={`url(#${u}b)`} /><polygon points="60,0 20,30 60,45" fill={`url(#${u}a)`} /><polygon points="60,0 100,30 60,45" fill={`url(#${u}c)`} /><polygon points="20,30 60,45 35,110" fill={`url(#${u}a)`} opacity=".7" /><polygon points="100,30 60,45 85,110" fill={`url(#${u}b)`} /><polygon points="60,45 35,110 85,110" fill={`url(#${u}c)`} opacity=".8" /></>,
