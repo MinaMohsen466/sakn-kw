@@ -24,6 +24,7 @@ const db = {
     { id: 'c2', house_id: H, user_id: U1, kind: 'poll', pinned_at: new Date().toISOString(), body: 'وش نطبخ الجمعة؟', poll: { options: ['برياني', 'مكبوس', 'باستا'], multi: false }, created_at: new Date(Date.now() - 3000e3).toISOString() },
     { id: 'c3', house_id: H, user_id: U3, kind: 'file', file_path: 'h/chat/x.pdf', file_name: 'فاتورة الكهرباء نوفمبر.pdf', size_bytes: 220000, created_at: new Date(Date.now() - 1200e3).toISOString() },
     { id: 'c5', house_id: H, user_id: U2, kind: 'file', mime: 'audio/mp4', file_path: 'h/chat/v.m4a', file_name: 'رسالة صوتية 0:07', size_bytes: 40000, created_at: new Date(Date.now() - 900e3).toISOString() },
+    { id: 'c6', house_id: H, user_id: U3, kind: 'text', body: '@مينا الفاتورة وصلت، @الكل حوّلوا قبل الخميس', mentions: [U1, U2], edited_at: new Date().toISOString(), created_at: new Date(Date.now() - 800e3).toISOString() },
     { id: 'c4', house_id: H, user_id: U1, kind: 'text', body: 'تمام، صوّتوا 👆', created_at: new Date(Date.now() - 600e3).toISOString() },
   ],
   poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
@@ -74,7 +75,7 @@ export const supabase = {
   from: q,
   rpc: async () => ({ data: H, error: null }),
   channel: () => { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel: () => {},
-  functions: { invoke: async (_n, { body }) => { if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9' }); return { data: { temp_password: '482913' }, error: null }; } },
+  functions: { invoke: async (_n, { body }) => { if (_n === 'push-notify') return { data: { sent: 0 }, error: null }; if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9' }); return { data: { temp_password: '482913' }, error: null }; } },
   auth: {
     getSession: async () => ({ data: { session: localStorage.getItem('loggedout') ? null : session } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),

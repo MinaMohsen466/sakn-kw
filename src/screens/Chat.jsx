@@ -4,6 +4,10 @@ import { supabase } from '../lib/supabase';
 import { Avatar, Header, Icon, Sheet } from '../lib/ui';
 import { ask, notify } from '../lib/dialog';
 import { signedUrl } from '../lib/receipts';
+import { enablePush, notifyChat, pushState } from '../lib/push';
+
+const ALL = '__all__';
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const time = (s) => { const d = new Date(s); return d.toLocaleTimeString('ar-KW-u-nu-latn', { hour: 'numeric', minute: '2-digit' }); };
 const dayKey = (s) => new Date(s).toDateString();
@@ -31,9 +35,22 @@ export default function Chat() {
   const [votes, setVotes] = useState([]);
   const [urls, setUrls] = useState({});
   const [text, setText] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [picked, setPicked] = useState({}); // name -> user_id chosen from the @ list
+  const [push, setPush] = useState(pushState());
+  const taRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [poll, setPoll] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [sheet, setSheet] = useState(null); // message whose long-press actions are open
+  const press = useRef(null);
+  const longPress = (m) => ({
+    onPointerDown: (e) => { if (e.target.closest('button,audio,a')) return; const x = e.clientX, y = e.clientY; press.current = { x, y, t: setTimeout(() => { navigator.vibrate?.(15); setSheet(m); }, 420) }; },
+    onPointerMove: (e) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) { clearTimeout(p.t); press.current = null; } },
+    onPointerUp: () => { if (press.current) clearTimeout(press.current.t); press.current = null; },
+    onPointerCancel: () => { if (press.current) clearTimeout(press.current.t); press.current = null; },
+    onContextMenu: (e) => { e.preventDefault(); setSheet(m); },
+  });
   const [rec, setRec] = useState(null); // { secs }
   const recRef = useRef(null);
   const endRef = useRef(null); const fileRef = useRef(null); const imgRef = useRef(null);
@@ -68,12 +85,53 @@ export default function Chat() {
     const { data, error } = await supabase.from('chat_messages').insert({ house_id: house.id, user_id: me.user_id, ...row }).select().single();
     if (error) throw error;
     setMsgs((l) => l.some((x) => x.id === data.id) ? l : [...l, data]);
+    notifyChat(data.id);
+    return data;
+  }
+  const active = members.filter((x) => x.active);
+  function mentionsIn(t) {
+    const ids = new Set();
+    if (t.includes('@الكل')) active.forEach((x) => x.user_id !== me.user_id && ids.add(x.user_id));
+    active.forEach((x) => { if (x.user_id !== me.user_id && new RegExp('@' + escRe(x.display_name) + '(?![\\p{L}\\p{N}])', 'u').test(t)) ids.add(x.user_id); });
+    Object.entries(picked).forEach(([n, id]) => { if (t.includes('@' + n) && id !== ALL) ids.add(id); });
+    return [...ids];
   }
   async function send() {
     const t = text.trim(); if (!t || busy) return;
     setBusy(true);
-    try { await insert({ kind: 'text', body: t }); setText(''); } catch (e) { notify('ما انرسلت الرسالة: ' + e.message); }
+    try {
+      if (editing) {
+        const { error } = await supabase.from('chat_messages').update({ body: t, mentions: mentionsIn(t) }).eq('id', editing.id);
+        if (error) throw error;
+        setMsgs((l) => l.map((x) => x.id === editing.id ? { ...x, body: t, edited_at: new Date().toISOString() } : x));
+        setEditing(null);
+      } else await insert({ kind: 'text', body: t, mentions: mentionsIn(t) });
+      setText(''); setPicked({});
+    } catch (e) { notify('ما انرسلت الرسالة: ' + e.message); }
     setBusy(false);
+  }
+  function startEdit(m) { setEditing(m); setText(m.body || ''); setMenu(false); setTimeout(() => taRef.current?.focus(), 50); }
+  // @mention suggestions: active when the text ends with "@something"
+  const mq = (text.match(/(?:^|\s)@([^\s@]*)$/u) || [])[1];
+  const suggestions = mq === undefined ? [] : [{ user_id: ALL, display_name: 'الكل' }, ...active.filter((x) => x.user_id !== me.user_id)].filter((x) => x.display_name.includes(mq));
+  function pick(x) {
+    setText(text.replace(/@([^\s@]*)$/u, '@' + x.display_name + ' '));
+    setPicked({ ...picked, [x.display_name]: x.user_id });
+    taRef.current?.focus();
+  }
+  function renderBody(m) {
+    const names = ['الكل', ...members.map((x) => x.display_name)].filter(Boolean).sort((a, b) => b.length - a.length).map(escRe);
+    if (!m.body || !m.body.includes('@')) return m.body;
+    const re = new RegExp('(@(?:' + names.join('|') + '))', 'gu');
+    return m.body.split(re).map((part, i) => {
+      if (i % 2 === 0) return part;
+      const n = part.slice(1);
+      const isMe = n === me.display_name || (n === 'الكل' && m.user_id !== me.user_id);
+      return <span key={i} className={'mention' + (isMe ? ' me' : '')}>{part}</span>;
+    });
+  }
+  async function turnOnPush() {
+    try { setPush(await enablePush()); } catch (e) { notify('ما قدرنا نفعّل الإشعارات: ' + e.message); }
   }
   async function sendFile(file, asImage) {
     if (!file) return;
@@ -164,17 +222,22 @@ export default function Chat() {
 
   return (
     <div className="chat">
-      <Header title="دردشة السكن" icon="chat" sub={`${house.name} · ${activeCount} أعضاء`} />
-      {pins.length > 0 && (
-        <button className="pin-bar" onClick={() => { const p = pins[pinIdx % pins.length]; jumpTo(p.id); setPinIdx((i) => i + 1); }}>
-          <Icon n="pin" />
-          <div className="grow" style={{ minWidth: 0, textAlign: 'right' }}>
-            <div className="s" style={{ fontWeight: 800, color: 'var(--g7)' }}>رسالة مثبتة{pins.length > 1 ? ` ${(pinIdx % pins.length) + 1} من ${pins.length}` : ''}</div>
-            <div className="t" style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(pins[pinIdx % pins.length].user_id)}: {preview(pins[pinIdx % pins.length])}</div>
-          </div>
-          {isAdmin && <span role="button" className="s" onClick={(e) => { e.stopPropagation(); togglePin(pins[pinIdx % pins.length]); }} style={{ color: 'var(--muted)' }}><Icon n="x" /></span>}
-        </button>
-      )}
+      <Header title="دردشة السكن" icon="chat" sub={`${house.name} · ${activeCount} أعضاء`}
+        right={push === 'default' ? <button className="btn l sm" onClick={turnOnPush}><Icon n="bell" />فعّل الإشعارات</button> : push === 'granted' ? <span className="pill pg"><Icon n="bell" />الإشعارات مفعّلة</span> : null} />
+      {push === 'need-install' && <div className="banner info" style={{ margin: '8px 12px 0' }}><Icon n="bell" />عشان توصلك الإشعارات على الآيفون: ثبّت التطبيق على الشاشة الرئيسية من Safari وافتحه من الأيقونة.</div>}
+      {push === 'denied' && <div className="banner pa" style={{ margin: '8px 12px 0' }}><Icon n="bell" />الإشعارات مقفولة. فعّلها من إعدادات الجوال ← الإشعارات ← سكني KWD.</div>}
+      {pins.length > 0 && (() => { const k = pinIdx % pins.length, p = pins[k]; return (
+        <div className="pin-bar">
+          {pins.length > 1 && <div className="pin-steps">{pins.map((_, n) => <i key={n} className={n === k ? 'on' : ''} />)}</div>}
+          <button className="pin-main" onClick={() => { jumpTo(p.id); setPinIdx((n) => n + 1); }}>
+            <span className="pin-ico"><Icon n="pin" /></span>
+            <span className="grow" style={{ minWidth: 0 }}>
+              <span className="pin-ttl">رسالة مثبتة{pins.length > 1 ? ` · ${k + 1} من ${pins.length}` : ''}</span>
+              <span className="pin-txt"><b>{nameOf(p.user_id)}:</b> {preview(p)}</span>
+            </span>
+          </button>
+          {isAdmin && <button className="pin-x" onClick={() => togglePin(p)} aria-label="إلغاء التثبيت"><Icon n="x" /></button>}
+        </div>); })()}
       <div className="chat-list">
         {msgs === null && <div className="empty">...</div>}
         {msgs?.length === 0 && <div className="card empty"><Icon n="chat" /><div>ابدأ الكلام مع الشباب: رسالة، صورة، مستند، أو تصويت.</div></div>}
@@ -188,14 +251,14 @@ export default function Chat() {
             <div key={m.id}>
               {newDay && <div className="chat-day"><span>{dayLabel(m.created_at)}</span></div>}
               <div className={'bubble-row' + (mine ? ' mine' : '')} id={'msg-' + m.id}>
-                <div className={'bubble' + (mine ? ' mine' : '') + (m.kind === 'poll' ? ' wide' : '')} onContextMenu={(e) => { if (canDel) { e.preventDefault(); remove(m); } }}>
+                <div className={'bubble' + (mine ? ' mine' : '') + (m.kind === 'poll' ? ' wide' : '')} {...longPress(m)}>
                   {showName && <div className="b-name"><Avatar m={memberOf(m.user_id) || { display_name: '؟' }} size="sm" /></div>}
                   {m.kind === 'image' && <button className="b-img" onClick={() => openFile(m)}>{urls[m.file_path] ? <img src={urls[m.file_path]} alt="" /> : <div className="b-img-ph"><Icon n="camera" /></div>}</button>}
                   {isAudio(m) && <div className="b-voice"><Icon n="mic" />{urls[m.file_path] ? <audio controls preload="metadata" src={urls[m.file_path]} /> : <span className="s">...</span>}</div>}
                   {m.kind === 'file' && !isAudio(m) && <button className="b-file" onClick={() => openFile(m)}><div className="ico"><Icon n="file" /></div><div className="grow" style={{ textAlign: 'right', minWidth: 0 }}><div className="t" style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.file_name || 'مستند'}</div><div className="s">{kb(m.size_bytes)} · اضغط للفتح</div></div></button>}
                   {m.kind === 'poll' && <Poll m={m} votes={votes.filter((v) => v.message_id === m.id)} me={me} nameOf={nameOf} total={activeCount} onVote={(idx) => vote(m, idx)} />}
-                  {m.body && m.kind !== 'poll' && <div className="b-text">{m.body}</div>}
-                  <div className="b-meta">{m.pinned_at && <Icon n="pin" />}{time(m.created_at)}{isAdmin && <button onClick={() => togglePin(m)} aria-label={m.pinned_at ? 'إلغاء التثبيت' : 'تثبيت'} style={m.pinned_at ? { color: 'var(--g7)', opacity: 1 } : {}}><Icon n="pin" /></button>}{canDel && <button onClick={() => remove(m)} aria-label="حذف"><Icon n="trash" /></button>}</div>
+                  {m.body && m.kind !== 'poll' && <div className="b-text">{renderBody(m)}</div>}
+                  <div className="b-meta">{m.pinned_at && <Icon n="pin" />}{m.edited_at && <span>معدّلة ·</span>}{time(m.created_at)}</div>
                 </div>
               </div>
             </div>
@@ -204,9 +267,14 @@ export default function Chat() {
         <div ref={endRef} />
       </div>
 
+      {sheet && <MsgSheet m={sheet} mine={sheet.user_id === me.user_id} isAdmin={isAdmin} label={`${nameOf(sheet.user_id)}: ${preview(sheet)}`} onClose={() => setSheet(null)}
+        onCopy={async () => { try { await navigator.clipboard.writeText(sheet.body || ''); } catch {} setSheet(null); }}
+        onEdit={() => { startEdit(sheet); setSheet(null); }} onPin={() => { togglePin(sheet); setSheet(null); }} onDelete={() => { const m = sheet; setSheet(null); remove(m); }} />}
       <div className="composer">
+        {editing && <div className="edit-bar"><Icon n="edit" /><span className="grow s" style={{ fontWeight: 700 }}>تعديل الرسالة</span><button onClick={() => { setEditing(null); setText(''); }} aria-label="إلغاء التعديل"><Icon n="x" /></button></div>}
+        {suggestions.length > 0 && <div className="mention-list card">{suggestions.map((x) => <button key={x.user_id} onClick={() => pick(x)}>{x.user_id === ALL ? <span className="av sm">@الكل</span> : <Avatar m={x} size="sm" />}<span className="s">{x.user_id === ALL ? 'تنبيه كل الأعضاء' : 'إشارة'}</span></button>)}</div>}
         <button className="ic icl" onClick={() => setMenu(!menu)} aria-label="إرفاق" disabled={busy}><Icon n={menu ? 'x' : 'plus'} /></button>
-        <textarea className="inp" rows={1} placeholder={busy ? 'جاري الإرسال...' : 'اكتب رسالة...'} value={text} onChange={(e) => setText(e.target.value)}
+        <textarea ref={taRef} className="inp" rows={1} placeholder={busy ? 'جاري الإرسال...' : 'اكتب رسالة... (@ للإشارة)'} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         {rec && <div className="rec-bar"><span className="rec-dot" /><b>{mmss(rec.secs)}</b><span className="s">جاري التسجيل...</span><button className="s" style={{ marginRight: 'auto', color: 'var(--red)', fontWeight: 700 }} onClick={() => stopRec(true)}>إلغاء</button></div>}
         {text.trim() || busy ? <button className="ic send" onClick={send} disabled={busy || !text.trim()} aria-label="إرسال"><Icon n="send" /></button>
@@ -281,5 +349,23 @@ function NewPoll({ onClose, onSend }) {
       {err && <div className="err">{err}</div>}
       <button className="btn l" disabled={busy} onClick={send}>{busy ? '...' : 'نشر التصويت'}</button>
     </Sheet>
+  );
+}
+
+function MsgSheet({ m, mine, isAdmin, label, onClose, onCopy, onEdit, onPin, onDelete }) {
+  const canEdit = mine && m.kind === 'text';
+  const canDel = mine || isAdmin;
+  return (
+    <div className="msg-sheet-bg" onClick={onClose}>
+      <div className="msg-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="msg-sheet-prev">{label}</div>
+        {m.body && m.kind !== 'poll' && <button onClick={onCopy}><span className="ico"><Icon n="copy" /></span>نسخ النص</button>}
+        {canEdit && <button onClick={onEdit}><span className="ico"><Icon n="edit" /></span>تعديل الرسالة</button>}
+        {isAdmin && <button onClick={onPin}><span className="ico hl"><Icon n="pin" /></span>{m.pinned_at ? 'إلغاء التثبيت' : 'تثبيت الرسالة'}</button>}
+        {canDel && <button className="danger" onClick={onDelete}><span className="ico"><Icon n="trash" /></span>حذف الرسالة</button>}
+        {!canEdit && !isAdmin && !canDel && !m.body && <div className="s" style={{ padding: 12, textAlign: 'center' }}>ما في خيارات لهذه الرسالة</div>}
+        <button className="cancel" onClick={onClose}>إلغاء</button>
+      </div>
+    </div>
   );
 }

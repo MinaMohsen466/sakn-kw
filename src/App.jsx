@@ -16,6 +16,7 @@ import Account from './screens/Account';
 import Chat from './screens/Chat';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
+import { refreshPush } from './lib/push';
 import { isoDate, monthStart } from './lib/money';
 
 // Rent amount in force for the month containing date d (changes apply from their month onward)
@@ -60,6 +61,7 @@ export default function App() {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
+  useEffect(() => { if (session) refreshPush(); }, [session?.user?.id]);
 
   const loadHouses = useCallback(async () => {
     const { data } = await supabase.from('members').select('house_id, houses(name)').eq('user_id', session.user.id).eq('active', true);

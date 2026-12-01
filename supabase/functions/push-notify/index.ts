@@ -1,0 +1,61 @@
+// Sends a Web Push notification to the other members of a house when someone
+// posts in the house chat. Called by the sender's app right after inserting a message.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+
+function preview(m: any) {
+  if (m.kind === "poll") return "📊 تصويت: " + (m.body || "");
+  if (m.kind === "image") return "📷 صورة" + (m.body ? ": " + m.body : "");
+  if (m.kind === "file" && (m.mime || "").startsWith("audio/")) return "🎤 رسالة صوتية";
+  if (m.kind === "file") return "📄 " + (m.file_name || "مستند");
+  return (m.body || "").slice(0, 140);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: { user } } = await admin.auth.getUser(jwt);
+    if (!user) return json({ error: "not signed in" }, 401);
+
+    const { message_id } = await req.json();
+    const { data: m } = await admin.from("chat_messages").select("*").eq("id", message_id).maybeSingle();
+    if (!m || m.user_id !== user.id) return json({ error: "not your message" }, 403);
+
+    const [{ data: cfg }, { data: house }, { data: members }] = await Promise.all([
+      admin.rpc("push_config"),
+      admin.from("houses").select("name").eq("id", m.house_id).single(),
+      admin.from("members").select("user_id, display_name, active").eq("house_id", m.house_id),
+    ]);
+    webpush.setVapidDetails(cfg.vapid_subject, cfg.vapid_public, cfg.vapid_private);
+    const sender = members?.find((x: any) => x.user_id === user.id)?.display_name || "عضو";
+    const targets = (members || []).filter((x: any) => x.active && x.user_id !== user.id).map((x: any) => x.user_id);
+    if (!targets.length) return json({ sent: 0 });
+    const { data: subs } = await admin.from("push_subscriptions").select("*").in("user_id", targets);
+
+    const hname = house?.name || "سكني KWD";
+    const mentioned = new Set<string>(m.mentions || []);
+    const normal = JSON.stringify({ title: `${sender} · ${hname}`, body: preview(m), url: "/#/chat", tag: "chat-" + m.house_id });
+    const ping = JSON.stringify({ title: `📣 ${sender} ذكرك · ${hname}`, body: preview(m), url: "/#/chat", tag: "mention-" + m.id });
+    let sent = 0;
+    await Promise.all((subs || []).map(async (s: any) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, mentioned.has(s.user_id) ? ping : normal, { TTL: 86400, urgency: "high" });
+        sent++;
+      } catch (e: any) {
+        if (e?.statusCode === 404 || e?.statusCode === 410) await admin.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
+      }
+    }));
+    return json({ sent });
+  } catch (e) {
+    return json({ error: String(e) }, 500);
+  }
+});
