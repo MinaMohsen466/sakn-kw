@@ -1,3 +1,4 @@
+import { ask, notify } from '../lib/dialog';
 import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
@@ -37,11 +38,11 @@ export default function Rent() {
       const { error } = mine ? await supabase.from('rent_payments').update(row).eq('id', mine.id) : await supabase.from('rent_payments').insert(row);
       if (error) throw error;
       setFile(null); await load();
-    } catch (e) { alert(e.message); }
+    } catch (e) { notify(e.message); }
     setBusy(false);
   }
   async function decide(p, status) {
-    if (status === 'rejected' && !confirm(`رفض دفعة ${nameOf(p.user_id)}؟`)) return;
+    if (status === 'rejected' && !await ask(`رفض دفعة ${nameOf(p.user_id)}؟`, { danger: true, ok: 'رفض' })) return;
     await supabase.from('rent_payments').update({ status, decided_by: me.user_id, decided_at: new Date().toISOString() }).eq('id', p.id); load();
   }
   const remind = `تذكير إيجار ${monthLabel(m)} 🏠\n` + unpaid.map((x) => `• ${x.display_name}: ${fmt(shareOf(x.user_id) / 1000)}`).join('\n') + `\nارفع إيصال التحويل من التطبيق: ${location.origin}/#/rent`;
@@ -187,7 +188,7 @@ function RentSettings({ house, active, m, rentFor, rentChanges, onClose, onDone 
     } catch (e) { setErr(e.message); setBusy(false); }
   }
   async function removeChange(c) {
-    if (!confirm(`حذف تغيير الإيجار من ${monthLabel(new Date(c.from_month + 'T00:00'))}؟`)) return;
+    if (!await ask(`حذف تغيير الإيجار من ${monthLabel(new Date(c.from_month + 'T00:00'))}؟`, { danger: true, ok: 'حذف' })) return;
     await supabase.from('rent_changes').delete().eq('id', c.id); onDone();
   }
   const history = [...rentChanges].reverse();

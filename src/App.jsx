@@ -14,6 +14,7 @@ import Docs from './screens/Docs';
 import Summary from './screens/Summary';
 import Account from './screens/Account';
 import { permOf } from './lib/ui';
+import { Dialogs } from './lib/dialog';
 import { isoDate, monthStart } from './lib/money';
 
 // Rent amount in force for the month containing date d (changes apply from their month onward)
@@ -109,6 +110,7 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <div className={'app' + (nav ? '' : ' nonav')}>
         <Screen />
+        <Dialogs />
         {nav && (
           <nav className="nav">
             {NAV.filter(([p]) => p !== '/add' || ctx.can('add_expense')).map(([p, i, l]) => p === '/add'

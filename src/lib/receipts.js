@@ -1,3 +1,4 @@
+import { ask, notify } from './dialog';
 import { supabase } from './supabase';
 async function compress(file, max = 1600) {
   if (!file.type.startsWith('image/')) return file;
@@ -18,7 +19,7 @@ export async function uploadReceipt(houseId, kind, file) {
 export async function openReceipt(path) {
   const w = window.open('', '_blank');
   const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 600);
-  if (error) { w && w.close(); alert('تعذر فتح الإيصال'); return; }
+  if (error) { w && w.close(); notify('تعذر فتح الإيصال'); return; }
   if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
 }
 

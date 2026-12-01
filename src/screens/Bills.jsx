@@ -1,3 +1,4 @@
+import { ask, notify } from '../lib/dialog';
 import { useEffect, useState } from 'react';
 import { useHouse, go } from '../App';
 import { supabase } from '../lib/supabase';
@@ -73,7 +74,7 @@ function BillSheet({ bill, house, active, onClose, onSaved }) {
     const { error } = b.id ? await supabase.from('recurring_bills').update(row).eq('id', b.id) : await supabase.from('recurring_bills').insert(row);
     error ? setErr(error.message) : onSaved();
   }
-  async function remove() { if (confirm('حذف الفاتورة؟')) { await supabase.from('recurring_bills').update({ active: false }).eq('id', b.id); onSaved(); } }
+  async function remove() { if (await ask('حذف الفاتورة؟', { danger: true, ok: 'حذف' })) { await supabase.from('recurring_bills').update({ active: false }).eq('id', b.id); onSaved(); } }
   return (
     <Sheet title={b.id ? 'تعديل فاتورة' : 'فاتورة ثابتة جديدة'} onClose={onClose}>
       <input className="inp" placeholder="الاسم، مثلاً: إنترنت زين" value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} />

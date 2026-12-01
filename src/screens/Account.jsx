@@ -1,3 +1,4 @@
+import { ask, notify } from '../lib/dialog';
 import { useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
@@ -36,7 +37,7 @@ export default function Account() {
     const d = normalizePhone(phone);
     if (!d) return say('ph', false, 'رقم الهاتف غير صحيح');
     if (d === loginPhone) return say('ph', true, 'هذا رقمك الحالي');
-    if (!confirm(`تغيير رقم الدخول إلى ${prettyPhone(d)}؟ بعدها تدخل بالرقم الجديد.`)) return;
+    if (!await ask(`تغيير رقم الدخول إلى ${prettyPhone(d)}؟ بعدها تدخل بالرقم الجديد.`)) return;
     setBusy('ph');
     const { data, error } = await supabase.functions.invoke('admin-members', { body: { action: 'change_phone', phone: d } });
     let msg = error?.message;

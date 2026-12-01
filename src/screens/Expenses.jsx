@@ -1,3 +1,4 @@
+import { ask, notify } from '../lib/dialog';
 import { useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
@@ -11,7 +12,7 @@ export default function Expenses() {
   const [q, setQ] = useState('');
   const list = data.expenses.filter((e) => !q || (e.title || '').includes(q) || catOf(e.category).label.includes(q) || nameOf(e.paid_by).includes(q));
   async function del(e) {
-    if (!confirm('حذف هذا المصروف؟')) return;
+    if (!await ask('حذف هذا المصروف؟', { danger: true, ok: 'حذف' })) return;
     await supabase.from('expenses').delete().eq('id', e.id); setOpen(null); reload();
   }
   return (

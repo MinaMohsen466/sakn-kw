@@ -1,3 +1,4 @@
+import { ask, notify } from '../lib/dialog';
 import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
@@ -104,7 +105,7 @@ function DocSheet({ d, canDelete, nameOf, onClose, onDeleted }) {
   }
   async function download() { try { location.href = await signedUrl(d.path, { download: d.title }); } catch { setErr('تعذر التحميل'); } }
   async function del() {
-    if (!confirm(`حذف "${d.title}"؟ ما يمكن استرجاعه.`)) return;
+    if (!await ask(`حذف "${d.title}"؟ ما يمكن استرجاعه.`, { danger: true, ok: 'حذف' })) return;
     await supabase.storage.from('receipts').remove([d.path]);
     const { error } = await supabase.from('house_docs').delete().eq('id', d.id);
     error ? setErr(error.message) : onDeleted();

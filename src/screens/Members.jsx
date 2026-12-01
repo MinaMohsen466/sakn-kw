@@ -1,3 +1,4 @@
+import { ask, notify } from '../lib/dialog';
 import { useEffect, useMemo, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
@@ -104,7 +105,7 @@ function AddMember({ house, onClose, onDone }) {
     try {
       const r = await adminCall({ action: 'add', house_id: house.id, display_name: x.display_name.trim(), phone, room: x.room.trim() || null, email: x.email.trim() || null, role: x.role, perms: x.perms });
       onDone(r.temp_password ? { name: x.display_name.trim(), phone, pw: r.temp_password } : null);
-      if (!r.temp_password) alert('العضو عنده حساب من قبل، تمت إضافته للسكن ويدخل بكلمة السر حقته.');
+      if (!r.temp_password) notify('العضو عنده حساب من قبل، تمت إضافته للسكن ويدخل بكلمة السر حقته.');
     } catch (e) { setErr(e.message === 'admin only' ? 'الإضافة للمدير فقط' : e.message); setBusy(false); }
   }
   return (
@@ -138,13 +139,13 @@ function EditMember({ m, me, house, isAdmin, balance, onCreds, onClose, onDone }
     if (error) setErr(error.message); else { setPw(''); setErr(''); setMsg('تم تغيير كلمة السر ✓'); }
   }
   async function resetPw() {
-    if (!confirm(`إعادة تعيين كلمة سر ${m.display_name}؟`)) return;
+    if (!await ask(`إعادة تعيين كلمة سر ${m.display_name}؟\nبيطلع له كلمة سر مؤقتة جديدة.`, { ok: 'إعادة تعيين' })) return;
     try { const r = await adminCall({ action: 'reset_password', house_id: house.id, user_id: m.user_id }); onClose(); onCreds({ name: m.display_name, phone: m.phone, pw: r.temp_password }); }
     catch (e) { setErr(e.message); }
   }
   async function remove() {
-    if (balance !== 0 && !confirm(`رصيد ${m.display_name} ${fmt(balance / 1000, { sign: true })} غير مصفّى. إزالته على أي حال؟`)) return;
-    if (balance === 0 && !confirm(`إزالة ${m.display_name} من السكن؟`)) return;
+    if (balance !== 0 && !await ask(`رصيد ${m.display_name} ${fmt(balance / 1000, { sign: true })} غير مصفّى. إزالته على أي حال؟`, { danger: true, ok: 'إزالة' })) return;
+    if (balance === 0 && !await ask(`إزالة ${m.display_name} من السكن؟`, { danger: true, ok: 'إزالة' })) return;
     save({ active: false });
   }
   return (
