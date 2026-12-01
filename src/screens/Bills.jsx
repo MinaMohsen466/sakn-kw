@@ -7,14 +7,15 @@ import { AmountInput, catOf, Crystal, Header, Icon, Sheet } from '../lib/ui';
 const BILL_CATS = [['bills', 'كهرباء وماء'], ['internet', 'إنترنت'], ['cleaner', 'تنظيف'], ['other', 'أخرى']];
 
 export default function Bills() {
-  const { house, active, data, nameOf } = useHouse();
+  const { house, active, data, nameOf, rentFor } = useHouse();
+  const rentNow = rentFor(new Date());
   const [bills, setBills] = useState([]);
   const [edit, setEdit] = useState(null);
   const load = async () => { const { data } = await supabase.from('recurring_bills').select('*').eq('house_id', house.id).eq('active', true).order('day_of_month'); setBills(data || []); };
   useEffect(() => { load(); }, [house.id]);
   const now = new Date();
   const paidThisMonth = (b) => data.expenses.some((e) => e.recurring_id === b.id && new Date(e.spent_on).getMonth() === now.getMonth() && new Date(e.spent_on).getFullYear() === now.getFullYear());
-  const fixedFils = bills.reduce((a, b) => a + toFils(b.amount), 0) + toFils(house.rent_amount);
+  const fixedFils = bills.reduce((a, b) => a + toFils(b.amount), 0) + toFils(rentNow);
   function record(b) {
     sessionStorage.setItem('prefill', JSON.stringify({ amount: b.variable ? '' : b.amount, title: b.name, category: b.category, payer: b.payer, recurring_id: b.id }));
     go('/add');
@@ -37,10 +38,10 @@ export default function Bills() {
           <div className="big" style={{ fontSize: 28 }}>{fmt(fixedFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
           <div className="s">≈ {fmt(active.length ? fixedFils / active.length / 1000 : 0)} لكل عضو</div>
         </div>
-        {toFils(house.rent_amount) > 0 && (
+        {toFils(rentNow) > 0 && (
           <a className="card row" href="#/rent" style={{ textDecoration: 'none', color: 'inherit' }}>
             <div className="row" style={{ gap: 12 }}><div className="ico"><Icon n="key" /></div><div><div className="t">الإيجار</div><div className="s">يوم {house.rent_due_day} · يجمعه {nameOf(house.rent_collector)}</div></div></div>
-            <div style={{ textAlign: 'left' }}><div className="t">{fmt(house.rent_amount, { cur: false })}</div><span className="pill pn">صفحة الإيجار <Icon n="chevL" /></span></div>
+            <div style={{ textAlign: 'left' }}><div className="t">{fmt(rentNow, { cur: false })}</div><span className="pill pn">صفحة الإيجار <Icon n="chevL" /></span></div>
           </a>
         )}
         {bills.map((b) => (

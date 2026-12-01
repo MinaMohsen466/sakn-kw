@@ -38,7 +38,7 @@ export default function Members() {
           <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
           <a href="#/settle"><i><Icon n="refresh" /></i>التسويات</a>
           <a href="#/bills"><i><Icon n="file" /></i>الفواتير</a>
-          <a href="#/rent"><i><Icon n="key" /></i>الإيجار</a>
+          <a href="#/docs"><i><Icon n="archive" /></i>الأوراق</a>
         </div>
         {isAdmin && (
           <div className="card">

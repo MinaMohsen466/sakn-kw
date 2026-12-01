@@ -7,10 +7,10 @@ import { Avatar, CatIcon, catOf, Crystal, Icon } from '../lib/ui';
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'صباح الخير' : 'مساء الخير'; }
 
 export default function Dashboard() {
-  const { house, active, members, me, data, houses, setHouseId, nameOf } = useHouse();
+  const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor } = useHouse();
   const [m, setM] = useState(monthStart());
   const monthEx = useMemo(() => data.expenses.filter((e) => { const d = new Date(e.spent_on); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); }), [data, m]);
-  const rentF = toFils(house.rent_amount);
+  const rentF = toFils(rentFor(m));
   const totalFils = monthEx.reduce((a, e) => a + toFils(e.amount), 0) + rentF;
   const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
   const paidMonth = {}; monthEx.forEach((e) => { paidMonth[e.paid_by] = (paidMonth[e.paid_by] || 0) + toFils(e.amount); });
@@ -63,7 +63,7 @@ export default function Dashboard() {
           <a href="#/add" className="hl"><i><Icon n="plus" /></i>مصروف</a>
           <a href="#/rent"><i><Icon n="key" /></i>الإيجار</a>
           <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
-          <a href="#/bills"><i><Icon n="file" /></i>الفواتير</a>
+          <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>
         </div>
 
         <div className="sec">أرصدة الأعضاء<a href="#/settle">التسويات</a></div>

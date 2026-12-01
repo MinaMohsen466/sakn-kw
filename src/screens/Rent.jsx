@@ -6,7 +6,7 @@ import { AmountInput, Avatar, Crystal, FilePick, Header, Icon, Sheet, waLink, Wa
 import { openReceipt, uploadReceipt } from '../lib/receipts';
 
 export default function Rent() {
-  const { house, active, me, isAdmin, nameOf, memberOf, reload } = useHouse();
+  const { house, active, me, isAdmin, nameOf, memberOf, reload, rentFor, rentChanges } = useHouse();
   const [m, setM] = useState(monthStart());
   const [pays, setPays] = useState([]);
   const [sheet, setSheet] = useState(null);
@@ -16,7 +16,8 @@ export default function Rent() {
   async function load() { const { data } = await supabase.from('rent_payments').select('*').eq('house_id', house.id).order('month', { ascending: false }); setPays(data || []); }
   useEffect(() => { load(); }, [house.id]);
 
-  const total = toFils(house.rent_amount);
+  const total = toFils(rentFor(m));
+  const changedThisMonth = rentChanges.some((c) => c.from_month === month && c.from_month !== '2000-01-01');
   const shares = splitFils(total, active.map((x) => Number(x.rent_weight) || 0));
   const shareOf = (uid) => shares[active.findIndex((x) => x.user_id === uid)] || 0;
   const mp = pays.filter((p) => p.month === month);
@@ -54,7 +55,7 @@ export default function Rent() {
         <div className="t" style={{ color: 'var(--g8)', margin: '8px 0' }}>لم يُحدد مبلغ الإيجار بعد</div>
         {isAdmin ? <button className="btn" onClick={() => setSheet('settings')}>تحديد الإيجار والمحصّل</button> : <div>اطلب من مدير السكن تحديد الإيجار</div>}
       </div></div>
-      {sheet === 'settings' && <RentSettings house={house} active={active} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
+      {sheet === 'settings' && <RentSettings house={house} active={active} m={m} rentFor={rentFor} rentChanges={rentChanges} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
     </>
   );
 
@@ -74,7 +75,7 @@ export default function Rent() {
             <div>
               <div className="s">تم تحصيل</div>
               <div className="big" style={{ fontSize: 30 }}>{fmt(confirmedF / 1000, { cur: false })}</div>
-              <div className="s">من {fmt(total / 1000)}</div>
+              <div className="s">من {fmt(total / 1000)}{changedThisMonth && <span className="pill pl" style={{ marginRight: 6 }}>إيجار جديد</span>}</div>
             </div>
             <div className="ring" style={{ background: `conic-gradient(#A8E04A 0 ${(nConfirmed / Math.max(1, active.length)) * 100}%, rgba(255,255,255,.15) 0 100%)` }}>
               <div><b style={{ fontSize: 22 }}>{nConfirmed}/{active.length}</b><span className="s" style={{ fontSize: 11 }}>دفعوا</span></div>
@@ -128,7 +129,7 @@ export default function Rent() {
           <div className="row" style={{ gap: 10 }}><div className="ico"><Icon n="archive" /></div><div style={{ textAlign: 'right' }}><div className="t">أرشيف الإيصالات</div><div className="s">كل إيصالات الإيجار حسب الشهر</div></div></div><span className="s"><Icon n="chevL" /></span>
         </button>
       </div>
-      {sheet === 'settings' && <RentSettings house={house} active={active} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
+      {sheet === 'settings' && <RentSettings house={house} active={active} m={m} rentFor={rentFor} rentChanges={rentChanges} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
       {sheet === 'archive' && (
         <Sheet title="أرشيف الإيصالات" onClose={() => setSheet(null)}>
           {[...new Set(pays.map((p) => p.month))].map((mo) => (
@@ -152,23 +153,73 @@ export default function Rent() {
   );
 }
 
-function RentSettings({ house, active, onClose, onDone }) {
-  const [amount, setAmount] = useState(Number(house.rent_amount) ? Number(house.rent_amount).toFixed(3) : '');
+function RentSettings({ house, active, m, rentFor, rentChanges, onClose, onDone }) {
+  const cur = monthStart();
+  const [from, setFrom] = useState(isoDate(m < cur ? cur : m).slice(0, 7));
+  const [amount, setAmount] = useState(() => { const a = rentFor(m); return a ? a.toFixed(3) : ''; });
+  const [note, setNote] = useState('');
   const [day, setDay] = useState(String(house.rent_due_day));
   const [col, setCol] = useState(house.rent_collector);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const fromMonth = from + '-01';
+  const oldAmt = rentFor(new Date(fromMonth + 'T00:00'));
+  const amtChanged = toFils(amount) !== toFils(oldAmt);
   async function save() {
-    const { error } = await supabase.from('houses').update({ rent_amount: toFils(amount) / 1000, rent_due_day: Math.min(28, Math.max(1, Number(day) || 1)), rent_collector: col }).eq('id', house.id);
-    error ? setErr(error.message) : onDone();
+    setErr('');
+    if (!/^\d{4}-\d{2}$/.test(from)) return setErr('اختر الشهر');
+    setBusy(true);
+    try {
+      if (amtChanged) {
+        // first change ever: keep the old amount for all earlier months
+        if (!rentChanges.length && Number(house.rent_amount) > 0) {
+          const { error } = await supabase.from('rent_changes').insert({ house_id: house.id, from_month: '2000-01-01', amount: Number(house.rent_amount) });
+          if (error) throw error;
+        }
+        const ex = rentChanges.find((c) => c.from_month === fromMonth);
+        const row = { house_id: house.id, from_month: fromMonth, amount: toFils(amount) / 1000, note: note.trim() || null };
+        const { error } = ex ? await supabase.from('rent_changes').update(row).eq('id', ex.id) : await supabase.from('rent_changes').insert(row);
+        if (error) throw error;
+      }
+      const nowAmt = fromMonth <= isoDate(cur) && amtChanged ? toFils(amount) / 1000 : rentFor(cur);
+      const { error } = await supabase.from('houses').update({ rent_amount: nowAmt, rent_due_day: Math.min(28, Math.max(1, Number(day) || 1)), rent_collector: col }).eq('id', house.id);
+      if (error) throw error;
+      onDone();
+    } catch (e) { setErr(e.message); setBusy(false); }
   }
+  async function removeChange(c) {
+    if (!confirm(`حذف تغيير الإيجار من ${monthLabel(new Date(c.from_month + 'T00:00'))}؟`)) return;
+    await supabase.from('rent_changes').delete().eq('id', c.id); onDone();
+  }
+  const history = [...rentChanges].reverse();
   return (
     <Sheet title="إعدادات الإيجار" onClose={onClose}>
-      <div className="card" style={{ padding: 10 }}><span className="lbl" style={{ textAlign: 'center' }}>الإيجار الشهري الكامل (د.ك)</span><AmountInput value={amount} onChange={setAmount} /></div>
+      <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <span className="lbl" style={{ textAlign: 'center', margin: 0 }}>الإيجار الشهري الكامل (د.ك)</span>
+        <AmountInput value={amount} onChange={setAmount} />
+        <div className="row"><span className="lbl" style={{ margin: 0 }}>يطبّق من شهر</span><input type="month" className="inp" style={{ width: 170 }} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        {amtChanged && <>
+          <input className="inp" placeholder="ملاحظة (اختياري) مثلاً: تجديد العقد" value={note} onChange={(e) => setNote(e.target.value)} />
+          <div className="banner info"><Icon n="calendar" />من {monthLabel(new Date(fromMonth + 'T00:00'))} وطالع يصير {fmt(toFils(amount) / 1000)} بدل {fmt(oldAmt)}. الشهور اللي قبله تبقى على المبلغ القديم.</div>
+        </>}
+      </div>
       <div className="row"><span className="lbl">يوم الاستحقاق</span><input className="inp" style={{ width: 90, textAlign: 'center' }} inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value.replace(/\D/g, ''))} /></div>
-      <div><span className="lbl">محصّل الإيجار</span><div className="chips">{active.map((m) => <button key={m.user_id} className={'chip' + (col === m.user_id ? ' on' : '')} onClick={() => setCol(m.user_id)}>{m.display_name}</button>)}</div></div>
-      <div className="s">حصة كل عضو تتحدد من صفحة الأعضاء (بالتساوي أو بنسب حسب الغرفة).</div>
+      <div><span className="lbl">محصّل الإيجار</span><div className="chips">{active.map((x) => <button key={x.user_id} className={'chip' + (col === x.user_id ? ' on' : '')} onClick={() => setCol(x.user_id)}>{x.display_name}</button>)}</div></div>
+      <div className="s">حصة كل عضو تتحدد من صفحة السكن (بالتساوي أو بنسب حسب الغرفة).</div>
       {err && <div className="err">{err}</div>}
-      <button className="btn" onClick={save}>حفظ</button>
+      <button className="btn l" disabled={busy} onClick={save}>{busy ? '...' : 'حفظ'}</button>
+      {history.length > 0 && <>
+        <div className="sec">سجل الإيجار</div>
+        <div className="card" style={{ padding: '6px 16px' }}>
+          {history.map((c, i) => (
+            <div className="li" key={c.id}>
+              <div className="ico"><Icon n="calendar" /></div>
+              <div className="grow"><div className="t">{c.from_month === '2000-01-01' ? 'المبلغ الأساسي' : `من ${monthLabel(new Date(c.from_month + 'T00:00'))}`}</div>{c.note && <div className="s">{c.note}</div>}</div>
+              <div className="t" dir="ltr">{fmt(c.amount, { cur: false })}</div>
+              {c.from_month !== '2000-01-01' && <button className="s" onClick={() => removeChange(c)} aria-label="حذف"><Icon n="trash" /></button>}
+            </div>
+          ))}
+        </div>
+      </>}
     </Sheet>
   );
 }

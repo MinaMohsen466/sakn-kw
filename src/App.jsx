@@ -10,6 +10,16 @@ import Settle from './screens/Settle';
 import Fund from './screens/Fund';
 import Rent from './screens/Rent';
 import Members from './screens/Members';
+import Docs from './screens/Docs';
+import { isoDate, monthStart } from './lib/money';
+
+// Rent amount in force for the month containing date d (changes apply from their month onward)
+function rentFor(changes, house, d = new Date()) {
+  const key = isoDate(monthStart(d));
+  let amt = null;
+  for (const c of changes) if (c.from_month <= key) amt = Number(c.amount);
+  return amt ?? (changes.length ? 0 : Number(house.rent_amount || 0));
+}
 import { Icon } from './lib/icons';
 
 const Ctx = createContext(null);
@@ -34,6 +44,7 @@ export default function App() {
   const [house, setHouse] = useState(null);
   const [members, setMembers] = useState([]);
   const [data, setData] = useState({ expenses: [], splits: [], settlements: [] });
+  const [rentChanges, setRentChanges] = useState([]);
   const route = useRoute();
 
   useEffect(() => {
@@ -51,12 +62,14 @@ export default function App() {
 
   const reload = useCallback(async () => {
     if (!houseId) return;
-    const [h, m, e, s] = await Promise.all([
+    const [h, m, e, s, rc] = await Promise.all([
       supabase.from('houses').select('*').eq('id', houseId).single(),
       supabase.from('members').select('*').eq('house_id', houseId).order('joined_at'),
       supabase.from('expenses').select('*, expense_splits(user_id, share)').eq('house_id', houseId).order('spent_on', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('settlements').select('*').eq('house_id', houseId).order('created_at', { ascending: false }),
+      supabase.from('rent_changes').select('*').eq('house_id', houseId).order('from_month'),
     ]);
+    setRentChanges((rc.data || []).slice().sort((a, b) => a.from_month.localeCompare(b.from_month)));
     if (h.error) { localStorage.removeItem('house'); setHouseId(null); return; }
     setHouse(h.data); setMembers(m.data || []);
     const ex = e.data || [];
@@ -74,7 +87,7 @@ export default function App() {
   if (!house) return <div className="center">جاري التحميل...</div>;
 
   const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
-  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '' };
+  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d) };
 
   let Screen = Dashboard, nav = true;
   if (route === '/add') { Screen = AddExpense; nav = false; }
@@ -84,6 +97,7 @@ export default function App() {
   else if (route === '/fund') Screen = Fund;
   else if (route === '/rent') Screen = Rent;
   else if (route === '/members') Screen = Members;
+  else if (route === '/docs') Screen = Docs;
   const base = '/' + (route.split('/')[1] || '');
 
   return (
@@ -94,7 +108,7 @@ export default function App() {
           <nav className="nav">
             {NAV.map(([p, i, l]) => p === '/add'
               ? <a key={p} href="#/add" className="fab" aria-label="إضافة مصروف"><Icon n={i} /></a>
-              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && base === '/fund') ? 'on' : ''}><Icon n={i} />{l}</a>)}
+              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && (base === '/fund' || base === '/docs')) ? 'on' : ''}><Icon n={i} />{l}</a>)}
           </nav>
         )}
       </div>

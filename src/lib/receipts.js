@@ -21,3 +21,17 @@ export async function openReceipt(path) {
   if (error) { w && w.close(); alert('تعذر فتح الإيصال'); return; }
   if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
 }
+
+// House documents: keep the original file (PDF, image, Word...) so it can be printed
+export async function uploadDoc(houseId, file) {
+  const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6) || 'bin';
+  const path = `${houseId}/docs/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from('receipts').upload(path, file, { contentType: file.type || 'application/octet-stream' });
+  if (error) throw error;
+  return path;
+}
+export async function signedUrl(path, opts) {
+  const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 900, opts);
+  if (error) throw error;
+  return data.signedUrl;
+}
