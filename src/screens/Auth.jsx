@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { normalizePhone, phoneToEmail } from '../lib/phone';
+import { Crystal, Icon } from '../lib/ui';
 export default function Auth() {
   const [mode, setMode] = useState('login');
   const [phone, setPhone] = useState(''); const [rec, setRec] = useState(''); const [pw, setPw] = useState('');
+  const [show, setShow] = useState(false);
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault(); setErr(''); setMsg('');
@@ -20,21 +22,31 @@ export default function Auth() {
   }
   return (
     <div className="app nonav">
-      <div className="navyhdr" style={{ padding: 'calc(40px + env(safe-area-inset-top)) 24px 36px', textAlign: 'center' }}>
-        <div style={{ fontSize: 56 }}>🏠</div>
-        <div className="big" style={{ color: '#fff' }}>سكني <span style={{ color: '#5FD39B' }}>KWD</span></div>
-        <div className="sub" style={{ fontSize: 14 }}>مصاريف السكن المشترك بالدينار الكويتي</div>
+      <div className="auth-top">
+        <Crystal size={210} style={{ left: -85, top: 40, transform: 'rotate(-16deg)' }} />
+        <Crystal kind="gem2" size={110} style={{ right: -34, top: 190, transform: 'rotate(18deg)', opacity: 0.8 }} />
+        <Crystal kind="gem2" size={56} style={{ right: 56, top: 70, transform: 'rotate(-30deg)', opacity: 0.6 }} />
+        <div className="logo"><Icon n="home" /></div>
+        <div className="big" style={{ fontSize: 40 }}>سكني <span style={{ color: 'var(--lime)' }}>KWD</span></div>
+        <div className="sub" style={{ fontSize: 14, marginTop: 4 }}>مصاريف السكن المشترك بالدينار الكويتي</div>
       </div>
-      <form className="content" style={{ marginTop: 20 }} onSubmit={submit}>
+      <form className="card auth-card" onSubmit={submit}>
         <div className="seg"><button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>تسجيل دخول</button><button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>حساب جديد</button></div>
-        <div><label className="lbl">رقم الهاتف (واتساب)</label><input className="inp" type="tel" dir="ltr" inputMode="tel" required placeholder="5000 1234" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" /><div className="s" style={{ marginTop: 4 }}>رقم كويتي من 8 أرقام، أو رقم دولي مع رمز الدولة</div></div>
+        <div><label className="lbl">رقم الهاتف (واتساب)</label>
+          <div className="phone-in"><div className="cc">🇰🇼 +965</div><input className="inp" type="tel" dir="ltr" inputMode="tel" required placeholder="5000 1234" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" style={{ fontWeight: 700, letterSpacing: 1 }} /></div>
+          <div className="s" style={{ marginTop: 4 }}>رقم كويتي من 8 أرقام، أو رقم دولي مع رمز الدولة</div></div>
         {mode === 'signup' && <div><label className="lbl">الإيميل (اختياري)</label><input className="inp" type="email" dir="ltr" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="name@example.com" autoComplete="email" /><div className="s" style={{ marginTop: 4 }}>يساعد مستقبلاً في استرجاع كلمة السر</div></div>}
-        <div><label className="lbl">كلمة السر</label><input className="inp" type="password" dir="ltr" required minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></div>
+        <div><label className="lbl">كلمة السر</label>
+          <div style={{ position: 'relative' }}>
+            <input className="inp" type={show ? 'text' : 'password'} dir="ltr" required minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} style={{ paddingRight: 48 }} />
+            <button type="button" onClick={() => setShow(!show)} aria-label="إظهار كلمة السر" style={{ position: 'absolute', right: 12, top: 14, color: show ? 'var(--g6)' : 'var(--muted)' }}><Icon n="eye" size={22} /></button>
+          </div></div>
         {err && <div className="err">{err}</div>}
         {msg && <div className="banner pg">{msg}</div>}
-        <button className="btn" disabled={busy}>{busy ? '...' : mode === 'login' ? 'دخول' : 'إنشاء حساب'}</button>
-        {mode === 'login' && <div className="s" style={{ textAlign: 'center' }}>نسيت كلمة السر؟ تواصل مع مدير السكن</div>}
+        <button className="btn l" disabled={busy}>{busy ? '...' : mode === 'login' ? 'دخول' : 'إنشاء حساب'}</button>
+        {mode === 'login' && <div className="s" style={{ textAlign: 'center' }}>نسيت كلمة السر؟ <b style={{ color: 'var(--g7)' }}>تواصل مع مدير السكن</b></div>}
       </form>
+      <div className="s" style={{ textAlign: 'center', marginTop: 18, padding: '0 20px' }}>وصلتك بيانات دخول من مدير السكن؟ ادخل فيها مباشرة</div>
     </div>
   );
 }

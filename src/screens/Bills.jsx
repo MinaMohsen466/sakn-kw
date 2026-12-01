@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useHouse, go } from '../App';
 import { supabase } from '../lib/supabase';
 import { fmt, toFils } from '../lib/money';
-import { AmountInput, catOf, Header, Sheet } from '../lib/ui';
+import { AmountInput, catOf, Crystal, Header, Icon, Sheet } from '../lib/ui';
 
-const BILL_CATS = [['bills', '💡 كهرباء وماء'], ['internet', '🌐 إنترنت'], ['cleaner', '🧹 تنظيف'], ['other', '➕ أخرى']];
+const BILL_CATS = [['bills', 'كهرباء وماء'], ['internet', 'إنترنت'], ['cleaner', 'تنظيف'], ['other', 'أخرى']];
 
 export default function Bills() {
   const { house, active, data, nameOf } = useHouse();
@@ -28,25 +28,26 @@ export default function Bills() {
   }
   return (
     <>
-      <Header title="الفواتير الثابتة" sub="تتكرر كل شهر" right={<button className="ic icl" onClick={() => setEdit({ name: '', category: 'bills', amount: '', day_of_month: 1, payer: active[0]?.user_id, variable: false })}>＋</button>} />
+      <Header title="الفواتير الثابتة" icon="file" sub="تتكرر كل شهر" right={<button className="ic icl" onClick={() => setEdit({ name: '', category: 'bills', amount: '', day_of_month: 1, payer: active[0]?.user_id, variable: false })} aria-label="فاتورة جديدة"><Icon n="plus" /></button>} />
       <div className="content">
         <div className="seg"><button onClick={() => (location.hash = '/expenses')}>كل المصاريف</button><button className="on">الفواتير الثابتة</button></div>
-        <div className="card" style={{ background: 'var(--navy)', color: '#fff' }}>
-          <div className="s" style={{ color: '#B9C7DD' }}>مجموع الثابت شهرياً</div>
+        <div className="hero">
+          <Crystal kind="gem2" size={110} style={{ left: -20, top: -20, transform: 'rotate(10deg)', opacity: 0.8 }} />
+          <div className="s">مجموع الثابت شهرياً</div>
           <div className="big" style={{ fontSize: 28 }}>{fmt(fixedFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
-          <div className="s" style={{ color: '#B9C7DD' }}>≈ {fmt(active.length ? fixedFils / active.length / 1000 : 0)} لكل عضو</div>
+          <div className="s">≈ {fmt(active.length ? fixedFils / active.length / 1000 : 0)} لكل عضو</div>
         </div>
         {toFils(house.rent_amount) > 0 && (
           <a className="card row" href="#/rent" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <div className="row" style={{ gap: 12 }}><div className="receipt">🏠</div><div><div className="t">الإيجار</div><div className="s">يوم {house.rent_due_day} · يجمعه {nameOf(house.rent_collector)}</div></div></div>
-            <div style={{ textAlign: 'left' }}><div className="t">{fmt(house.rent_amount, { cur: false })}</div><span className="pill pn">صفحة الإيجار ‹</span></div>
+            <div className="row" style={{ gap: 12 }}><div className="ico"><Icon n="key" /></div><div><div className="t">الإيجار</div><div className="s">يوم {house.rent_due_day} · يجمعه {nameOf(house.rent_collector)}</div></div></div>
+            <div style={{ textAlign: 'left' }}><div className="t">{fmt(house.rent_amount, { cur: false })}</div><span className="pill pn">صفحة الإيجار <Icon n="chevL" /></span></div>
           </a>
         )}
         {bills.map((b) => (
           <div className="card" key={b.id}>
             <div className="row">
               <button className="row" style={{ gap: 12, textAlign: 'right' }} onClick={() => setEdit({ ...b, amount: String(b.amount) })}>
-                <div className="receipt">{catOf(b.category).icon}</div>
+                <div className="ico"><Icon n={catOf(b.category).icon} /></div>
                 <div><div className="t">{b.name}</div><div className="s">يوم {b.day_of_month}{b.payer ? ` · يدفعه ${nameOf(b.payer)}` : ''}{b.variable ? ' · متغير' : ''}</div></div>
               </button>
               <div style={{ textAlign: 'left' }}><div className="t">{b.variable ? '≈ ' : ''}{fmt(b.amount, { cur: false })}</div>{status(b)}</div>
@@ -55,7 +56,7 @@ export default function Bills() {
           </div>
         ))}
         {!bills.length && <div className="empty">أضف الفواتير اللي تتكرر كل شهر: الإنترنت، الكهرباء والماء، عاملة التنظيف...</div>}
-        <div className="banner" style={{ background: '#E9EEF6', color: 'var(--navy)' }}>💡 اضغط "تسجيل فاتورة هذا الشهر" لما تندفع، وتنقسم على الأعضاء تلقائياً</div>
+        <div className="banner info"><Icon n="bulb" />اضغط "تسجيل فاتورة هذا الشهر" لما تندفع، وتنقسم على الأعضاء تلقائياً</div>
       </div>
       {edit && <BillSheet bill={edit} house={house} active={active} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
     </>
@@ -74,7 +75,7 @@ function BillSheet({ bill, house, active, onClose, onSaved }) {
   return (
     <Sheet title={b.id ? 'تعديل فاتورة' : 'فاتورة ثابتة جديدة'} onClose={onClose}>
       <input className="inp" placeholder="الاسم، مثلاً: إنترنت زين" value={b.name} onChange={(e) => setB({ ...b, name: e.target.value })} />
-      <div className="chips">{BILL_CATS.map(([id, l]) => <button key={id} className={'chip' + (b.category === id ? ' on' : '')} onClick={() => setB({ ...b, category: id })}>{l}</button>)}</div>
+      <div className="chips">{BILL_CATS.map(([id, l]) => <button key={id} className={'chip' + (b.category === id ? ' on' : '')} onClick={() => setB({ ...b, category: id })}><Icon n={catOf(id).icon} />{l}</button>)}</div>
       <div className="card" style={{ padding: 10 }}><span className="lbl" style={{ textAlign: 'center' }}>المبلغ الشهري (د.ك)</span><AmountInput value={b.amount} onChange={(v) => setB({ ...b, amount: v })} /></div>
       <label className="row card" style={{ padding: 12 }}><span className="t">المبلغ متغير كل شهر (مثل الكهرباء)</span><input type="checkbox" className="chk" checked={b.variable} onChange={(e) => setB({ ...b, variable: e.target.checked })} /></label>
       <div className="row"><span className="lbl">يوم الاستحقاق</span><input className="inp" style={{ width: 90, textAlign: 'center' }} inputMode="numeric" value={b.day_of_month} onChange={(e) => setB({ ...b, day_of_month: e.target.value.replace(/\D/g, '') })} /></div>

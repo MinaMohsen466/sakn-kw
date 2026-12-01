@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { fmt, isoDate, monthLabel, monthStart, shortDate, splitFils, toFils, MONTHS } from '../lib/money';
-import { AmountInput, Avatar, FilePick, Header, Sheet, waLink, WaButton } from '../lib/ui';
+import { AmountInput, Avatar, Crystal, FilePick, Header, Icon, Sheet, waLink, WaButton } from '../lib/ui';
 import { openReceipt, uploadReceipt } from '../lib/receipts';
 
 export default function Rent() {
@@ -48,10 +48,10 @@ export default function Rent() {
 
   if (!total) return (
     <>
-      <Header title="🔑 الإيجار" />
+      <Header title="الإيجار" icon="key" />
       <div className="content"><div className="card empty">
-        <div style={{ fontSize: 40 }}>🔑</div>
-        <div className="t" style={{ color: 'var(--navy)', margin: '8px 0' }}>لم يُحدد مبلغ الإيجار بعد</div>
+        <Icon n="key" />
+        <div className="t" style={{ color: 'var(--g8)', margin: '8px 0' }}>لم يُحدد مبلغ الإيجار بعد</div>
         {isAdmin ? <button className="btn" onClick={() => setSheet('settings')}>تحديد الإيجار والمحصّل</button> : <div>اطلب من مدير السكن تحديد الإيجار</div>}
       </div></div>
       {sheet === 'settings' && <RentSettings house={house} active={active} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
@@ -62,77 +62,84 @@ export default function Rent() {
 
   return (
     <>
-      <Header title={`🔑 إيجار ${MONTHS[m.getMonth()]}`} sub={`المحصّل: ${nameOf(house.rent_collector)} · يستحق يوم ${house.rent_due_day}`}
+      <Header title={`إيجار ${MONTHS[m.getMonth()]}`} icon="key" sub={`المحصّل: ${nameOf(house.rent_collector)} · يستحق يوم ${house.rent_due_day}`}
         right={<div className="row" style={{ gap: 6 }}>
-          <button className="ic icl" onClick={() => shift(-1)}>›</button><button className="ic icl" onClick={() => shift(1)}>‹</button>
-          {isAdmin && <button className="ic icl" onClick={() => setSheet('settings')}>⚙️</button>}
+          <button className="ic icl" onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon n="chevR" /></button><button className="ic icl" onClick={() => shift(1)} aria-label="الشهر التالي"><Icon n="chevL" /></button>
+          {isAdmin && <button className="ic icl" onClick={() => setSheet('settings')} aria-label="إعدادات الإيجار"><Icon n="sliders" /></button>}
         </div>} />
       <div className="content">
-        <div className="card" style={{ textAlign: 'center', padding: 16 }}>
-          <div className="s">حصتك من الإيجار · {monthLabel(m)}</div>
-          <div className="big" style={{ color: 'var(--navy)' }}>{fmt(shareOf(me.user_id) / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
-          <div className="s">من أصل {fmt(total / 1000)} · {active.length} أعضاء</div>
-          <div style={{ marginTop: 8 }}>{status(mine)}</div>
+        <div className="hero">
+          <Crystal size={130} style={{ left: 120, top: -50, transform: 'rotate(25deg)', opacity: 0.5 }} />
+          <div className="row">
+            <div>
+              <div className="s">تم تحصيل</div>
+              <div className="big" style={{ fontSize: 30 }}>{fmt(confirmedF / 1000, { cur: false })}</div>
+              <div className="s">من {fmt(total / 1000)}</div>
+            </div>
+            <div className="ring" style={{ background: `conic-gradient(#A8E04A 0 ${(nConfirmed / Math.max(1, active.length)) * 100}%, rgba(255,255,255,.15) 0 100%)` }}>
+              <div><b style={{ fontSize: 22 }}>{nConfirmed}/{active.length}</b><span className="s" style={{ fontSize: 11 }}>دفعوا</span></div>
+            </div>
+          </div>
+          <div className="row" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.12)' }}>
+            <div><div className="s">حصتك · {monthLabel(m)}</div><div className="t" style={{ fontSize: 18 }}>{fmt(shareOf(me.user_id) / 1000)}</div></div>
+            {status(mine)}
+          </div>
         </div>
         {(!mine || mine.status === 'rejected' || mine.status === 'pending') && <>
-          {mine?.status === 'rejected' && <div className="banner pr">❌ المحصّل رفض الإيصال السابق. ارفع إيصال صحيح.</div>}
+          {mine?.status === 'rejected' && <div className="banner pr"><Icon n="alert" />المحصّل رفض الإيصال السابق. ارفع إيصال صحيح.</div>}
           {mine?.status === 'pending' ? (
-            <div className="card row"><div className="row" style={{ gap: 10 }}><div style={{ fontSize: 24 }}>⏳</div><div><div className="t">بانتظار التأكيد</div><div className="s">سيؤكد {nameOf(house.rent_collector)} الاستلام</div></div></div>
+            <div className="card row"><div className="row" style={{ gap: 10 }}><div className="ico"><Icon n="refresh" /></div><div><div className="t">بانتظار التأكيد</div><div className="s">سيؤكد {nameOf(house.rent_collector)} الاستلام</div></div></div>
               {mine.receipt_path && <button className="btn sm o" onClick={() => openReceipt(mine.receipt_path)}>الإيصال</button>}</div>
           ) : <>
             <FilePick file={file} onChange={setFile} label="إرفاق إيصال التحويل" hint="سكرين شوت من تطبيق البنك" />
-            {!isCollector && <div className="banner" style={{ background: '#E9EEF6', color: 'var(--navy)' }}>💬 بدل الواتساب: ارفع الإيصال هنا ويوصل لـ{nameOf(house.rent_collector)} مباشرة</div>}
-            <button className="btn g" style={{ height: 58, fontSize: 18 }} disabled={busy || (!file && !isCollector)} onClick={submit}>{busy ? '...' : '✓ دفعت'}</button>
+            {!isCollector && <div className="banner info"><Icon n="chat" />بدل الواتساب: ارفع الإيصال هنا ويوصل لـ{nameOf(house.rent_collector)} مباشرة</div>}
+            <button className="btn l" style={{ height: 58, fontSize: 18 }} disabled={busy || (!file && !isCollector)} onClick={submit}>{busy ? '...' : <><Icon n="check" />دفعت</>}</button>
           </>}
         </>}
 
         {isCollector && pending.map((p) => (
-          <div className="card" key={p.id} style={{ border: '2px solid #F2D27A' }}>
+          <div className="card" key={p.id} style={{ border: '1.5px solid #F4D27E' }}>
             <div className="row">
-              <div className="row" style={{ gap: 10 }}><Avatar m={memberOf(p.user_id)} /><div><div className="t">{nameOf(p.user_id)}</div><div className="s">{fmt(p.amount)} · {shortDate(p.submitted_at)}</div></div></div>
+              <div className="row" style={{ gap: 10 }}><Avatar m={memberOf(p.user_id)} /><div><div className="t">رفع إيصال الإيجار</div><div className="s">{fmt(p.amount)} · {shortDate(p.submitted_at)}</div></div></div>
               <span className="pill pa">بانتظار التأكيد</span>
             </div>
             <div className="row" style={{ marginTop: 12, gap: 10 }}>
-              {p.receipt_path ? <button className="receipt" style={{ width: 52, height: 52 }} onClick={() => openReceipt(p.receipt_path)}>🧾</button> : <span className="s">بدون إيصال</span>}
-              <button className="btn sm g" style={{ flex: 1 }} onClick={() => decide(p, 'confirmed')}>✓ تأكيد الاستلام</button>
-              <button className="btn sm o" onClick={() => decide(p, 'rejected')}>رفض</button>
+              {p.receipt_path ? <button className="receipt" style={{ width: 52, height: 52 }} onClick={() => openReceipt(p.receipt_path)} aria-label="الإيصال"><Icon n="receipt" /></button> : <span className="s">بدون إيصال</span>}
+              <button className="btn sm l" style={{ flex: 1 }} onClick={() => decide(p, 'confirmed')}><Icon n="check" />تأكيد الاستلام</button>
+              <button className="btn sm o" style={{ color: 'var(--red)' }} onClick={() => decide(p, 'rejected')}>رفض</button>
             </div>
           </div>
         ))}
 
-        <div className="card">
-          <div className="row"><div><div className="s">تم تحصيل</div><div className="t" style={{ fontSize: 20, color: 'var(--green)' }}>{fmt(confirmedF / 1000, { cur: false })} <span className="s">/ {fmt(total / 1000)}</span></div></div><span className="pill pn">{nConfirmed} من {active.length}</span></div>
-          <div className="bar" style={{ marginTop: 10 }}><i style={{ width: `${(confirmedF / total) * 100}%`, background: 'var(--green)' }} /></div>
-        </div>
-        <div className="sec">الحالة</div>
+        <div className="sec">الحالة<span>{fmt(shareOf(me.user_id) / 1000, { cur: false })} حصتك</span></div>
         <div className="card" style={{ padding: '6px 16px' }}>
           {active.map((x) => { const p = payOf(x.user_id); return (
             <div className="li" key={x.user_id}>
               <Avatar m={x} />
-              <div className="grow"><div className="t">{x.display_name}{x.user_id === me.user_id ? ' (أنت)' : ''}</div><div className="s">{fmt(shareOf(x.user_id) / 1000, { cur: false })}{p?.receipt_path ? ' · ' : ''}{p?.receipt_path && <button className="link s" onClick={() => openReceipt(p.receipt_path)}>📎 إيصال</button>}</div></div>
+              <div className="grow"><div className="s">{x.user_id === me.user_id ? 'أنت · ' : ''}{fmt(shareOf(x.user_id) / 1000, { cur: false })}{p?.receipt_path ? ' · ' : ''}{p?.receipt_path && <button className="link s" onClick={() => openReceipt(p.receipt_path)}><Icon n="clip" /> إيصال</button>}</div></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
                 {status(p)}
                 {(!p || p.status === 'rejected') && x.user_id !== me.user_id && <WaButton phone={x.phone} label="تذكير" text={`هلا ${x.display_name} 👋\nتذكير بإيجار ${monthLabel(m)}: حصتك ${fmt(shareOf(x.user_id) / 1000)}\nارفع إيصال التحويل هنا: ${location.origin}/#/rent`} />}
               </div>
             </div>); })}
         </div>
-        {unpaid.length > 0 && <a className="btn o" href={waLink(remind)} target="_blank">🔔 رسالة جماعية لمن لم يدفع</a>}
+        {unpaid.length > 0 && <a className="btn o" href={waLink(remind)} target="_blank"><Icon n="bell" />رسالة جماعية لمن لم يدفع</a>}
         <button className="card row" onClick={() => setSheet('archive')}>
-          <div className="row" style={{ gap: 10 }}><span style={{ fontSize: 20 }}>🗂️</span><div style={{ textAlign: 'right' }}><div className="t">أرشيف الإيصالات</div><div className="s">كل إيصالات الإيجار حسب الشهر</div></div></div><span className="s">‹</span>
+          <div className="row" style={{ gap: 10 }}><div className="ico"><Icon n="archive" /></div><div style={{ textAlign: 'right' }}><div className="t">أرشيف الإيصالات</div><div className="s">كل إيصالات الإيجار حسب الشهر</div></div></div><span className="s"><Icon n="chevL" /></span>
         </button>
       </div>
       {sheet === 'settings' && <RentSettings house={house} active={active} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
       {sheet === 'archive' && (
-        <Sheet title="🗂️ أرشيف الإيصالات" onClose={() => setSheet(null)}>
+        <Sheet title="أرشيف الإيصالات" onClose={() => setSheet(null)}>
           {[...new Set(pays.map((p) => p.month))].map((mo) => (
             <div key={mo}>
               <div className="sec" style={{ marginBottom: 6 }}>{monthLabel(new Date(mo + 'T00:00'))}</div>
               <div className="card" style={{ padding: '6px 16px' }}>
                 {pays.filter((p) => p.month === mo).map((p) => (
                   <div className="li" key={p.id}>
-                    <div className="grow"><div className="t">{nameOf(p.user_id)}</div><div className="s">{fmt(p.amount)} · {shortDate(p.submitted_at)}</div></div>
+                    <div className="grow"><Avatar m={memberOf(p.user_id)} size="sm" /><div className="s" style={{ marginTop: 4 }}>{fmt(p.amount)} · {shortDate(p.submitted_at)}</div></div>
                     {status(p)}
-                    {p.receipt_path && <button className="receipt" onClick={() => openReceipt(p.receipt_path)}>🧾</button>}
+                    {p.receipt_path && <button className="receipt" onClick={() => openReceipt(p.receipt_path)} aria-label="الإيصال"><Icon n="receipt" /></button>}
                   </div>
                 ))}
               </div>

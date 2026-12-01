@@ -3,7 +3,7 @@ import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { computeBalances } from '../lib/balances';
 import { fmt } from '../lib/money';
-import { Avatar, Header, Sheet, waLink, WaButton } from '../lib/ui';
+import { Avatar, Header, Icon, Sheet, waLink, WaButton } from '../lib/ui';
 import { normalizePhone, prettyPhone } from '../lib/phone';
 
 async function adminCall(body) {
@@ -32,16 +32,22 @@ export default function Members() {
   const former = members.filter((m) => !m.active);
   return (
     <>
-      <Header title="👥 الأعضاء" sub={`${house.name} · ${active.length} أعضاء`} right={isAdmin && <button className="ic icl" onClick={() => setAdding(true)}>＋</button>} />
+      <Header title="السكن" icon="users" sub={`${house.name} · ${active.length} أعضاء`} right={isAdmin && <button className="ic icl" onClick={() => setAdding(true)} aria-label="إضافة عضو"><Icon n="plus" /></button>} />
       <div className="content">
+        <div className="card qa" style={{ padding: '14px 8px' }}>
+          <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
+          <a href="#/settle"><i><Icon n="refresh" /></i>التسويات</a>
+          <a href="#/bills"><i><Icon n="file" /></i>الفواتير</a>
+          <a href="#/rent"><i><Icon n="key" /></i>الإيجار</a>
+        </div>
         {isAdmin && (
-          <div className="card" style={{ background: '#E9EEF6', boxShadow: 'none' }}>
-            <div className="t" style={{ color: 'var(--navy)' }}>إضافة عضو</div>
+          <div className="card">
+            <div className="t" style={{ color: 'var(--g8)' }}>إضافة عضو</div>
             <div className="s" style={{ marginBottom: 10 }}>أضفه بالاسم ورقم الهاتف، وأرسل له بيانات الدخول على الواتساب</div>
-            <button className="btn sm" style={{ width: '100%' }} onClick={() => setAdding(true)}>＋ إضافة عضو جديد</button>
+            <button className="btn l sm" style={{ width: '100%' }} onClick={() => setAdding(true)}><Icon n="plus" />إضافة عضو جديد</button>
             <div className="row" style={{ marginTop: 10, gap: 8 }}>
               <span className="s">أو رابط دعوة:</span>
-              <button className="link s" onClick={() => { navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? 'تم النسخ ✓' : 'نسخ الرابط'}</button>
+              <button className="link s" onClick={() => { navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? 'تم النسخ ✓' : <><Icon n="copy" /> نسخ الرابط</>}</button>
             </div>
           </div>
         )}
@@ -50,12 +56,12 @@ export default function Members() {
             <button className="li" key={m.user_id} style={{ width: '100%', textAlign: 'right' }} onClick={() => (isAdmin || m.user_id === me.user_id) && setEdit({ ...m, rent_weight: String(m.rent_weight) })}>
               <Avatar m={m} />
               <div className="grow">
-                <div className="t">{m.display_name}{m.user_id === me.user_id ? ' (أنت)' : ''} {m.role === 'admin' && <span className="pill pn">مدير</span>} {funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}</div>
+                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.role === 'admin' && <span className="pill pl">مدير</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}</div>
                 <div className="s">{[house.rent_collector === m.user_id && 'محصّل الإيجار', m.room && `غرفة ${m.room}`].filter(Boolean).join(' · ') || ' '}</div>
                 <div className="s" dir="ltr" style={{ textAlign: 'right' }}>{prettyPhone(m.phone)}</div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-                <div className={b > 0 ? 'pos' : b < 0 ? 'neg' : 's'}>{fmt(b / 1000, { sign: true, cur: false })}</div>
+                <div className={b > 0 ? 'pos' : b < 0 ? 'neg' : 's'} dir="ltr">{fmt(b / 1000, { sign: true, cur: false })}</div>
                 {m.user_id !== me.user_id && <WaButton phone={m.phone} text={`هلا ${m.display_name} 👋`} label="" />}
               </div>
             </button>); })}
@@ -66,7 +72,7 @@ export default function Members() {
           <div className="s" style={{ marginTop: 6 }}>{isAdmin ? 'اضغط على أي عضو لتغيير نسبته (مثلاً الغرفة الكبيرة 1.5)' : 'المدير يحدد نسبة كل عضو'}</div>
         </div>
         {former.length > 0 && <div className="s" style={{ textAlign: 'center' }}>أعضاء سابقون: {former.map((m) => m.display_name).join('، ')}</div>}
-        <button className="btn o" onClick={() => (location.hash = '/new')}>＋ إنشاء سكن آخر</button>
+        <button className="btn o" onClick={() => (location.hash = '/new')}><Icon n="plus" />إنشاء سكن آخر</button>
         <button className="link" onClick={() => supabase.auth.signOut()}>تسجيل خروج ({prettyPhone(me.phone)})</button>
       </div>
       {adding && <AddMember house={house} onClose={() => setAdding(false)} onDone={(c) => { setAdding(false); reload(); if (c) setCreds(c); }} />}
@@ -80,7 +86,7 @@ export default function Members() {
             <div className="big" dir="ltr" style={{ color: 'var(--navy)', letterSpacing: 4 }}>{creds.pw}</div>
           </div>
           <div className="banner pa">أرسلها له الحين، ما راح تظهر مرة ثانية. يقدر يغيّرها من "بياناتي".</div>
-          <a className="btn g" href={waLink(credsText(creds.name, creds.phone, creds.pw), creds.phone)} target="_blank">💬 إرسال على الواتساب</a>
+          <a className="btn g" href={waLink(credsText(creds.name, creds.phone, creds.pw), creds.phone)} target="_blank"><Icon n="chat" />إرسال على الواتساب</a>
         </Sheet>
       )}
     </>
@@ -152,14 +158,14 @@ function EditMember({ m, me, house, isAdmin, balance, onCreds, onClose, onDone }
       </>}
       {err && <div className="err">{err}</div>}
       {msg && <div className="banner pg">{msg}</div>}
-      <button className="btn" onClick={() => save()}>حفظ</button>
+      <button className="btn l" onClick={() => save()}>حفظ</button>
       {self && <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="lbl">تغيير كلمة السر</span>
         <input className="inp" type="password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="كلمة سر جديدة" />
         <button className="btn sm o" style={{ width: '100%' }} onClick={changePw}>تغيير</button>
       </div>}
-      {isAdmin && !self && <button className="btn o" onClick={resetPw}>🔑 إعادة تعيين كلمة السر</button>}
-      {isAdmin && !self && <button className="btn o" style={{ color: 'var(--red)', borderColor: 'var(--red)' }} onClick={remove}>🚪 إزالة من السكن</button>}
+      {isAdmin && !self && <button className="btn o" onClick={resetPw}><Icon n="key" />إعادة تعيين كلمة السر</button>}
+      {isAdmin && !self && <button className="btn o" style={{ color: 'var(--red)' }} onClick={remove}><Icon n="door" />إزالة من السكن</button>}
     </Sheet>
   );
 }

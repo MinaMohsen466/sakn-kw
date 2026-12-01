@@ -1,25 +1,49 @@
 import { useState } from 'react';
-const COLORS = ['#2A4A7A', '#7A5AC8', '#D07A2E', '#2E9AA6', '#C2477A', '#3F8F4F', '#B5543A', '#5A6FD0'];
+import { Icon } from './icons';
+export { Icon };
+const COLORS = ['linear-gradient(135deg,#1B6B52,#0E3B2E)', 'linear-gradient(135deg,#8B6CE0,#5B3FB8)', 'linear-gradient(135deg,#F0A04A,#C8701E)', 'linear-gradient(135deg,#3DB5C0,#1F7F8A)', 'linear-gradient(135deg,#E06C9A,#B03A6A)', 'linear-gradient(135deg,#5BAF5F,#2F7F3A)', 'linear-gradient(135deg,#E07A5A,#B04A2E)', 'linear-gradient(135deg,#6F86E8,#3F55C0)'];
 export function colorFor(id = '') { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
-export function Avatar({ m, size = 40 }) {
-  return <div className="av" style={{ background: colorFor(m?.user_id), width: size, height: size, fontSize: size * 0.4 }}>{(m?.display_name || '?').trim()[0]}</div>;
+export const firstName = (n = '') => n.trim().split(/\s+/)[0] || '؟';
+// Name badge: shows the member's first name instead of a single letter
+export function Avatar({ m, size, style }) {
+  const cls = size === 'lg' ? ' lg' : size === 'sm' || (typeof size === 'number' && size < 32) ? ' sm' : '';
+  return <span className={'av' + cls} style={{ background: colorFor(m?.user_id), ...style }} title={m?.display_name}>{firstName(m?.display_name)}</span>;
+}
+const GEMS = {
+  gem: (u) => <><polygon points="60,0 100,30 85,110 35,110 20,30" fill={`url(#${u}b)`} /><polygon points="60,0 20,30 60,45" fill={`url(#${u}a)`} /><polygon points="60,0 100,30 60,45" fill={`url(#${u}c)`} /><polygon points="20,30 60,45 35,110" fill={`url(#${u}a)`} opacity=".7" /><polygon points="100,30 60,45 85,110" fill={`url(#${u}b)`} /><polygon points="60,45 35,110 85,110" fill={`url(#${u}c)`} opacity=".8" /></>,
+  gem2: (u) => <><polygon points="50,0 95,50 50,100 5,50" fill={`url(#${u}b)`} /><polygon points="50,0 5,50 50,40" fill={`url(#${u}a)`} /><polygon points="50,0 95,50 50,40" fill={`url(#${u}c)`} /><polygon points="5,50 50,40 50,100" fill={`url(#${u}c)`} opacity=".6" /><polygon points="95,50 50,40 50,100" fill={`url(#${u}a)`} opacity=".8" /></>,
+};
+let gemN = 0;
+// Decorative crystal shape
+export function Crystal({ kind = 'gem', size = 120, style }) {
+  const [u] = useState(() => 'cg' + (gemN++));
+  return (
+    <svg className="crystal" width={size} height={size} viewBox={kind === 'gem' ? '0 0 120 120' : '0 0 100 100'} style={style} aria-hidden="true">
+      <defs>
+        <linearGradient id={u + 'a'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#E9FFC2" stopOpacity=".95" /><stop offset="1" stopColor="#7FD39B" stopOpacity=".25" /></linearGradient>
+        <linearGradient id={u + 'b'} x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" stopOpacity=".75" /><stop offset="1" stopColor="#9FE3C0" stopOpacity=".15" /></linearGradient>
+        <linearGradient id={u + 'c'} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#C6F36B" stopOpacity=".7" /><stop offset="1" stopColor="#ffffff" stopOpacity=".1" /></linearGradient>
+      </defs>
+      {GEMS[kind](u)}
+    </svg>
+  );
 }
 export const CATEGORIES = [
-  { id: 'groceries', label: 'مشتريات', icon: '🛒' },
-  { id: 'food', label: 'أكل', icon: '🍽️' },
-  { id: 'cleaning', label: 'منظفات', icon: '🧴' },
-  { id: 'maintenance', label: 'صيانة', icon: '🔧' },
-  { id: 'bills', label: 'فواتير', icon: '💡' },
-  { id: 'internet', label: 'إنترنت', icon: '🌐' },
-  { id: 'cleaner', label: 'تنظيف', icon: '🧹' },
-  { id: 'other', label: 'أخرى', icon: '➕' },
+  { id: 'groceries', label: 'مشتريات', icon: 'cart' },
+  { id: 'food', label: 'أكل', icon: 'utensils' },
+  { id: 'cleaning', label: 'منظفات', icon: 'bottle' },
+  { id: 'maintenance', label: 'صيانة', icon: 'wrench' },
+  { id: 'bills', label: 'فواتير', icon: 'bulb' },
+  { id: 'internet', label: 'إنترنت', icon: 'globe' },
+  { id: 'cleaner', label: 'تنظيف', icon: 'broom' },
+  { id: 'other', label: 'أخرى', icon: 'plus' },
 ];
 export const catOf = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
-export function Header({ title, sub, onBack, right }) {
+export function Header({ title, icon, sub, onBack, right }) {
   return (
     <div className="hdr sticky">
-      {onBack && <button className="ic icl" onClick={onBack}>→</button>}
-      <div style={{ flex: 1 }}><h1>{title}</h1>{sub && <div className="sub">{sub}</div>}</div>
+      {onBack && <button className="ic icl" onClick={onBack} aria-label="رجوع"><Icon n="back" /></button>}
+      <div style={{ flex: 1 }}><h1>{icon && <Icon n={icon} />}{title}</h1>{sub && <div className="sub">{sub}</div>}</div>
       {right}
     </div>
   );
@@ -28,7 +52,7 @@ export function Sheet({ title, onClose, children }) {
   return (
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="row" style={{ marginBottom: 12 }}><h2>{title}</h2><button className="ic icl" onClick={onClose}>✕</button></div>
+        <div className="row" style={{ marginBottom: 12 }}><h2>{title}</h2><button className="ic icl" onClick={onClose} aria-label="إغلاق"><Icon n="x" /></button></div>
         {children}
       </div>
     </div>
@@ -39,7 +63,7 @@ export function FilePick({ file, onChange, label = 'إرفاق صورة الإي
   return (
     <label className="card row pick">
       <div className="row" style={{ gap: 10 }}>
-        {url ? <img src={url} className="receipt" style={{ objectFit: 'cover' }} /> : <div className="receipt">📷</div>}
+        {url ? <img src={url} className="receipt" style={{ objectFit: 'cover' }} /> : <div className="receipt"><Icon n="camera" /></div>}
         <div><div className="t">{file ? 'تم اختيار الصورة ✓' : label}</div><div className="s">{file ? 'اضغط للتغيير' : hint}</div></div>
       </div>
       <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files[0]; if (f) { onChange(f); setUrl(URL.createObjectURL(f)); } }} />
@@ -53,5 +77,7 @@ export function AmountInput({ value, onChange, autoFocus }) {
 export function waLink(text, phone) { return `https://wa.me/${phone || ''}?text=${encodeURIComponent(text)}`; }
 export function WaButton({ phone, text, label = 'واتساب' }) {
   if (!phone) return null;
-  return <a className="btn sm g" href={waLink(text, phone)} target="_blank" onClick={(e) => e.stopPropagation()}>💬 {label}</a>;
+  return <a className="btn sm wa" href={waLink(text, phone)} target="_blank" onClick={(e) => e.stopPropagation()}><Icon n="chat" />{label}</a>;
 }
+
+export const CatIcon = ({ id }) => <Icon n={id === '__rent' ? 'key' : catOf(id).icon} />;

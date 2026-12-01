@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useHouse, go } from '../App';
 import { supabase } from '../lib/supabase';
 import { fmt, splitFils, toFils, isoDate } from '../lib/money';
-import { AmountInput, Avatar, CATEGORIES, FilePick, Header } from '../lib/ui';
+import { AmountInput, Avatar, CATEGORIES, colorFor, FilePick, Header, Icon } from '../lib/ui';
 import { uploadReceipt } from '../lib/receipts';
 
 export default function AddExpense() {
@@ -42,21 +42,21 @@ export default function AddExpense() {
 
   return (
     <>
-      <Header title="مصروف جديد" right={<button className="ic icl" onClick={() => { sessionStorage.removeItem('prefill'); history.length > 1 ? history.back() : go('/'); }}>✕</button>} />
+      <Header title="مصروف جديد" right={<button className="ic icl" onClick={() => { sessionStorage.removeItem('prefill'); history.length > 1 ? history.back() : go('/'); }} aria-label="إغلاق"><Icon n="x" /></button>} />
       <div className="content">
         <div className="card" style={{ textAlign: 'center', padding: 14 }}>
           <div className="lbl">المبلغ</div>
           <AmountInput value={amount} onChange={setAmount} autoFocus={!pre} />
-          <div className="kwd" style={{ color: 'var(--muted)' }}>دينار كويتي · د.ك</div>
+          <span className="pill pl">دينار كويتي · د.ك</span>
         </div>
         <input className="inp" placeholder="الوصف (اختياري) مثلاً: خضار الجمعية" value={title} onChange={(e) => setTitle(e.target.value)} />
         <div>
           <span className="lbl">الفئة</span>
-          <div className="chips">{CATEGORIES.map((c) => <button key={c.id} className={'chip' + (cat === c.id ? ' on' : '')} onClick={() => setCat(c.id)}>{c.icon} {c.label}</button>)}</div>
+          <div className="chips">{CATEGORIES.map((c) => <button key={c.id} className={'chip' + (cat === c.id ? ' on' : '')} onClick={() => setCat(c.id)}><Icon n={c.icon} />{c.label}</button>)}</div>
         </div>
         <div>
           <span className="lbl">من دفع؟</span>
-          <div className="chips">{active.map((m) => <button key={m.user_id} className={'chip' + (payer === m.user_id ? ' on' : '')} onClick={() => setPayer(m.user_id)} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Avatar m={m} size={22} />{m.display_name}</button>)}</div>
+          <div className="chips">{active.map((m) => <button key={m.user_id} className={'chip av' + (payer === m.user_id ? ' on' : '')} onClick={() => setPayer(m.user_id)} style={{ background: colorFor(m.user_id) }}>{m.display_name}</button>)}</div>
         </div>
         <div>
           <span className="lbl">طريقة التقسيم</span>
@@ -70,16 +70,16 @@ export default function AddExpense() {
           {active.map((m, i) => (
             <div className="li" key={m.user_id} style={{ opacity: weights[i] ? 1 : 0.45 }}>
               {mode === 'select' && <input type="checkbox" className="chk" checked={!!sel[m.user_id]} onChange={(e) => setSel({ ...sel, [m.user_id]: e.target.checked })} />}
-              <div className="grow t">{m.display_name}</div>
+              <div className="grow"><Avatar m={m} /></div>
               {mode === 'ratio' && <input className="inp" style={{ width: 70, height: 38, textAlign: 'center' }} inputMode="decimal" value={ratio[m.user_id]} onChange={(e) => setRatio({ ...ratio, [m.user_id]: e.target.value.replace(/[^0-9.]/g, '') })} />}
-              <span className="t" style={{ minWidth: 70, textAlign: 'left' }}>{weights[i] ? fmt(shares[i] / 1000, { cur: false }) : '—'}</span>
+              <span className="t" dir="ltr" style={{ minWidth: 70, textAlign: 'left' }}>{weights[i] ? fmt(shares[i] / 1000, { cur: false }) : '—'}</span>
             </div>
           ))}
         </div>
         <div><span className="lbl">التاريخ</span><input type="date" className="inp" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <FilePick file={file} onChange={setFile} label="إرفاق صورة الفاتورة" hint="اختياري · كاميرا أو معرض" />
         {err && <div className="err">{err}</div>}
-        <button className="btn" disabled={busy} onClick={save}>{busy ? 'جاري الحفظ...' : 'حفظ المصروف'}</button>
+        <button className="btn l" disabled={busy} onClick={save}>{busy ? 'جاري الحفظ...' : <><Icon n="check" />حفظ المصروف</>}</button>
       </div>
     </>
   );

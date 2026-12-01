@@ -10,6 +10,7 @@ import Settle from './screens/Settle';
 import Fund from './screens/Fund';
 import Rent from './screens/Rent';
 import Members from './screens/Members';
+import { Icon } from './lib/icons';
 
 const Ctx = createContext(null);
 export const useHouse = () => useContext(Ctx);
@@ -23,7 +24,7 @@ function useRoute() {
 export const go = (p) => { location.hash = p; };
 
 const NAV = [
-  ['/', '🏠', 'الرئيسية'], ['/expenses', '🧾', 'المصاريف'], ['/rent', '🔑', 'الإيجار'], ['/fund', '💼', 'الصندوق'], ['/members', '👥', 'الأعضاء'],
+  ['/', 'home', 'الرئيسية'], ['/expenses', 'receipt', 'المصاريف'], ['/add', 'plus', ''], ['/rent', 'key', 'الإيجار'], ['/members', 'users', 'السكن'],
 ];
 
 export default function App() {
@@ -66,7 +67,7 @@ export default function App() {
   const joinMatch = route.match(/^\/join\/(\w+)/);
   if (joinMatch) sessionStorage.setItem('join', joinMatch[1]);
 
-  if (session === undefined) return <div className="center">...</div>;
+  if (session === undefined) return <div className="center">سكني KWD</div>;
   if (!session) return <Auth />;
   if (houses === null) return <div className="center">جاري التحميل...</div>;
   if (!houses.length || sessionStorage.getItem('join') || route === '/new') return <Onboard session={session} onDone={(id) => { sessionStorage.removeItem('join'); setHouseId(id); loadHouses(); go('/'); }} />;
@@ -91,7 +92,9 @@ export default function App() {
         <Screen />
         {nav && (
           <nav className="nav">
-            {NAV.map(([p, i, l]) => <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') ? 'on' : ''}><b>{i}</b>{l}</a>)}
+            {NAV.map(([p, i, l]) => p === '/add'
+              ? <a key={p} href="#/add" className="fab" aria-label="إضافة مصروف"><Icon n={i} /></a>
+              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && base === '/fund') ? 'on' : ''}><Icon n={i} />{l}</a>)}
           </nav>
         )}
       </div>

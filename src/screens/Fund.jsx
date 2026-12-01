@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { fmt, shortDate, toFils } from '../lib/money';
-import { AmountInput, Avatar, FilePick, Header, Sheet } from '../lib/ui';
+import { AmountInput, Avatar, Crystal, FilePick, Header, Icon, Sheet } from '../lib/ui';
 import { openReceipt, uploadReceipt } from '../lib/receipts';
 
 export default function Fund() {
@@ -18,7 +18,7 @@ export default function Fund() {
     if (f?.length) { const { data: t } = await supabase.from('fund_txns').select('*').in('fund_id', f.map((x) => x.id)).order('created_at', { ascending: false }); setTxns(t || []); }
   }
   useEffect(() => { load(); }, [house.id]);
-  if (funds === null) return <Header title="💼 الصندوق" />;
+  if (funds === null) return <Header title="الصندوق" icon="wallet" />;
   const fund = funds.find((f) => f.id === cur);
   const ft = txns.filter((t) => t.fund_id === cur);
   const inF = ft.filter((t) => t.kind === 'topup').reduce((a, t) => a + toFils(t.amount), 0);
@@ -29,36 +29,38 @@ export default function Fund() {
 
   return (
     <>
-      <Header title="💼 الصندوق" sub="منفصل تماماً عن مصاريف البيت" right={<button className="ic icl" onClick={() => setSheet('new')}>＋</button>} />
+      <Header title="الصندوق" icon="wallet" sub="منفصل تماماً عن مصاريف البيت" right={<button className="ic icl" onClick={() => setSheet('new')} aria-label="صندوق جديد"><Icon n="plus" /></button>} />
       <div className="content">
         {funds.length > 1 && <div className="chips">{funds.map((f) => <button key={f.id} className={'chip' + (f.id === cur ? ' on' : '')} onClick={() => setCur(f.id)}>{f.name}</button>)}</div>}
         {!fund && <div className="card empty">
-          <div style={{ fontSize: 40 }}>💼</div>
-          <div className="t" style={{ color: 'var(--navy)', margin: '8px 0' }}>الصندوق مبلغ منفصل يمسكه شخص واحد</div>
+          <Icon n="wallet" />
+          <div className="t" style={{ color: 'var(--g8)', margin: '8px 0' }}>الصندوق مبلغ منفصل يمسكه شخص واحد</div>
           <div>تحدد المبلغ وأمين الصندوق، وهو الوحيد اللي يسجل الخصومات مع الإيصال، والباقي يشوفون بس.</div>
           <button className="btn" style={{ marginTop: 16 }} onClick={() => setSheet('new')}>إنشاء صندوق</button>
         </div>}
         {fund && <>
-          <div className="card" style={{ background: 'linear-gradient(135deg,#1B3358,#2A4A7A)', color: '#fff' }}>
-            <div className="row"><div className="s" style={{ color: '#B9C7DD' }}>{fund.name}</div><span className="pill" style={{ background: 'rgba(255,255,255,.15)', color: '#fff' }}>أنشأه {nameOf(fund.created_by)}</span></div>
+          <div className="hero">
+            <Crystal size={190} style={{ left: -30, top: -30, transform: 'rotate(-12deg)' }} />
+            <Crystal kind="gem2" size={90} style={{ left: 130, bottom: -26, transform: 'rotate(20deg)', opacity: 0.7 }} />
+            <div className="row"><div className="s">{fund.name}</div><span className="pill pd">أنشأه {nameOf(fund.created_by)}</span></div>
             <div className="big" style={{ marginTop: 4 }}>{fmt(bal / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
-            <div className="s" style={{ color: '#B9C7DD' }}>متبقي من {fmt(inF / 1000)} · المصروف {fmt(outF / 1000, { cur: false })}</div>
-            <div className="bar" style={{ background: 'rgba(255,255,255,.2)', margin: '10px 0' }}><i style={{ width: `${inF ? Math.max(0, (bal / inF) * 100) : 0}%`, background: bal < inF * 0.2 ? '#F2A65A' : '#5FD39B' }} /></div>
-            <div className="row" style={{ justifyContent: 'flex-start', gap: 8 }}><Avatar m={memberOf(fund.custodian)} size={30} /><div><div className="s" style={{ color: '#B9C7DD' }}>أمين الصندوق</div><div className="t">{nameOf(fund.custodian)}{isCustodian ? ' (أنت)' : ''}</div></div></div>
+            <div className="s">متبقي من {fmt(inF / 1000)} · المصروف {fmt(outF / 1000, { cur: false })}</div>
+            <div className="bar" style={{ background: 'rgba(255,255,255,.15)', margin: '12px 0' }}><i style={{ width: `${inF ? Math.max(0, (bal / inF) * 100) : 0}%`, ...(bal < inF * 0.2 ? { background: '#F2A65A' } : {}) }} /></div>
+            <div className="row"><div className="row" style={{ gap: 8 }}><Avatar m={memberOf(fund.custodian)} /><span className="s">أمين الصندوق{isCustodian ? ' (أنت)' : ''}</span></div><span className="pill pl"><Icon n="lock" />هو فقط يخصم</span></div>
           </div>
-          {isCustodian && <button className="btn r" onClick={() => setSheet('deduct')}>− تسجيل خصم مع إيصال</button>}
+          {isCustodian && <button className="btn" onClick={() => setSheet('deduct')}><Icon n="receipt" />تسجيل خصم مع إيصال</button>}
           {isOwner && <div className="row" style={{ gap: 10 }}>
-            <button className="btn o sm" style={{ flex: 1 }} onClick={() => setSheet('topup')}>＋ تعبئة رصيد</button>
-            <button className="btn o sm" style={{ flex: 1 }} onClick={() => setSheet('custodian')}>🔄 تغيير الأمين</button>
+            <button className="btn l sm" style={{ flex: 1 }} onClick={() => setSheet('topup')}><Icon n="plus" />تعبئة رصيد</button>
+            <button className="btn o sm" style={{ flex: 1 }} onClick={() => setSheet('custodian')}><Icon n="refresh" />تغيير الأمين</button>
           </div>}
-          {!isCustodian && <div className="banner" style={{ background: 'var(--amberbg)', color: '#7A5A00' }}>🔒 {nameOf(fund.custodian)} فقط يستطيع تسجيل الخصومات. {isOwner ? 'أنت تقدر تعبّي الرصيد وتغيّر الأمين.' : 'أنت للمشاهدة.'}</div>}
+          {!isCustodian && <div className="banner pa"><Icon n="lock" />{nameOf(fund.custodian)} فقط يستطيع تسجيل الخصومات. {isOwner ? 'أنت تقدر تعبّي الرصيد وتغيّر الأمين.' : 'أنت للمشاهدة.'}</div>}
           <div className="sec">الحركات</div>
           <div className="card" style={{ padding: '6px 16px' }}>
             {ft.map((t) => (
               <button className="li" key={t.id} style={{ width: '100%', textAlign: 'right' }} onClick={() => t.receipt_path && openReceipt(t.receipt_path)}>
-                <div className="receipt" style={t.kind === 'topup' ? { background: 'var(--greenbg)' } : {}}>{t.kind === 'topup' ? '💰' : '🧾'}</div>
-                <div className="grow"><div className="t">{t.note || (t.kind === 'topup' ? 'تعبئة رصيد' : 'خصم')}</div><div className="s">{nameOf(t.by_user)} · {shortDate(t.created_at)}{t.receipt_path ? ' · 📎 إيصال' : ''}</div></div>
-                <div className={t.kind === 'topup' ? 'pos' : 'neg'}>{t.kind === 'topup' ? '+' : '−'}{fmt(t.amount, { cur: false })}</div>
+                <div className={'ico' + (t.kind === 'topup' ? ' hl' : '')}><Icon n={t.kind === 'topup' ? 'coins' : 'receipt'} /></div>
+                <div className="grow"><div className="t">{t.note || (t.kind === 'topup' ? 'تعبئة رصيد' : 'خصم')}</div><div className="s">{nameOf(t.by_user)} · {shortDate(t.created_at)}{t.receipt_path && <> · <Icon n="clip" /> إيصال</>}</div></div>
+                <div className={t.kind === 'topup' ? 'pos' : 'neg'} dir="ltr">{t.kind === 'topup' ? '+' : '−'}{fmt(t.amount, { cur: false })}</div>
               </button>
             ))}
             {!ft.length && <div className="empty">لا توجد حركات بعد</div>}
@@ -71,7 +73,7 @@ export default function Fund() {
         <Sheet title="تغيير أمين الصندوق" onClose={() => setSheet(null)}>
           {active.map((m) => (
             <button key={m.user_id} className="card row" onClick={async () => { await supabase.from('funds').update({ custodian: m.user_id }).eq('id', fund.id); setSheet(null); load(); }}>
-              <div className="row" style={{ gap: 10 }}><Avatar m={m} /><span className="t">{m.display_name}</span></div>
+              <Avatar m={m} />
               {fund.custodian === m.user_id && <span className="pill pa">الأمين الحالي</span>}
             </button>
           ))}
