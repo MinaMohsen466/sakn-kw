@@ -99,6 +99,10 @@ button.card{width:100%;text-align:inherit}
 @keyframes blink{50%{opacity:.25}}
 .composer .send.rec{background:var(--red);color:#fff}
 
+.pin-bar{position:sticky;top:calc(94px + env(safe-area-inset-top));z-index:8;display:flex;align-items:center;gap:10px;margin:6px 12px 0;padding:8px 12px;border-radius:16px;background:#fff;border-right:4px solid var(--lime2);box-shadow:0 4px 14px rgba(14,59,46,.08);color:var(--g7);text-align:right}
+.pin-bar .i{width:18px;height:18px;flex-shrink:0}
+.bubble-row.flash .bubble{box-shadow:0 0 0 3px var(--lime2);transition:box-shadow .3s}
+
 /* buttons */
 .btn{height:54px;border-radius:18px;background:linear-gradient(180deg,#145240,#0E3B2E);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-decoration:none;box-shadow:0 10px 22px rgba(14,59,46,.25)}
 .btn:disabled{opacity:.5}

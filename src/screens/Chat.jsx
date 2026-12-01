@@ -48,6 +48,7 @@ export default function Chat() {
     load();
     const ch = supabase.channel('chat-' + house.id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${house.id}` }, (p) => setMsgs((l) => l && !l.some((x) => x.id === p.new.id) ? [...l, p.new] : l))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${house.id}` }, (p) => setMsgs((l) => l && l.map((x) => x.id === p.new.id ? { ...x, ...p.new } : x)))
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, (p) => setMsgs((l) => l && l.filter((x) => x.id !== p.old.id)))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes', filter: `house_id=eq.${house.id}` }, () => supabase.from('poll_votes').select('*').eq('house_id', house.id).then(({ data }) => setVotes(data || [])))
       .subscribe();
@@ -143,13 +144,37 @@ export default function Chat() {
     if (error) return notify(error.message);
     setMsgs((l) => l.filter((x) => x.id !== m.id));
   }
+  async function togglePin(m) {
+    const pinned_at = m.pinned_at ? null : new Date().toISOString();
+    const { error } = await supabase.from('chat_messages').update({ pinned_at, pinned_by: pinned_at ? me.user_id : null }).eq('id', m.id);
+    if (error) return notify(error.message);
+    setMsgs((l) => l.map((x) => x.id === m.id ? { ...x, pinned_at } : x));
+  }
+  function jumpTo(id) {
+    const el = document.getElementById('msg-' + id); if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
+  }
+  const preview = (m) => m.kind === 'poll' ? 'تصويت: ' + m.body : m.kind === 'image' ? 'صورة' + (m.body ? ': ' + m.body : '') : isAudio(m) ? 'رسالة صوتية' : m.kind === 'file' ? 'مستند: ' + (m.file_name || '') : m.body;
   async function openFile(m) { try { window.open(await signedUrl(m.file_path), '_blank'); } catch { notify('تعذر فتح الملف'); } }
 
+  const [pinIdx, setPinIdx] = useState(0);
+  const pins = useMemo(() => (msgs || []).filter((m) => m.pinned_at).sort((a, b) => b.pinned_at.localeCompare(a.pinned_at)), [msgs]);
   const activeCount = useMemo(() => members.filter((x) => x.active).length, [members]);
 
   return (
     <div className="chat">
       <Header title="دردشة السكن" icon="chat" sub={`${house.name} · ${activeCount} أعضاء`} />
+      {pins.length > 0 && (
+        <button className="pin-bar" onClick={() => { const p = pins[pinIdx % pins.length]; jumpTo(p.id); setPinIdx((i) => i + 1); }}>
+          <Icon n="pin" />
+          <div className="grow" style={{ minWidth: 0, textAlign: 'right' }}>
+            <div className="s" style={{ fontWeight: 800, color: 'var(--g7)' }}>رسالة مثبتة{pins.length > 1 ? ` ${(pinIdx % pins.length) + 1} من ${pins.length}` : ''}</div>
+            <div className="t" style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nameOf(pins[pinIdx % pins.length].user_id)}: {preview(pins[pinIdx % pins.length])}</div>
+          </div>
+          {isAdmin && <span role="button" className="s" onClick={(e) => { e.stopPropagation(); togglePin(pins[pinIdx % pins.length]); }} style={{ color: 'var(--muted)' }}><Icon n="x" /></span>}
+        </button>
+      )}
       <div className="chat-list">
         {msgs === null && <div className="empty">...</div>}
         {msgs?.length === 0 && <div className="card empty"><Icon n="chat" /><div>ابدأ الكلام مع الشباب: رسالة، صورة، مستند، أو تصويت.</div></div>}
@@ -162,7 +187,7 @@ export default function Chat() {
           return (
             <div key={m.id}>
               {newDay && <div className="chat-day"><span>{dayLabel(m.created_at)}</span></div>}
-              <div className={'bubble-row' + (mine ? ' mine' : '')}>
+              <div className={'bubble-row' + (mine ? ' mine' : '')} id={'msg-' + m.id}>
                 <div className={'bubble' + (mine ? ' mine' : '') + (m.kind === 'poll' ? ' wide' : '')} onContextMenu={(e) => { if (canDel) { e.preventDefault(); remove(m); } }}>
                   {showName && <div className="b-name"><Avatar m={memberOf(m.user_id) || { display_name: '؟' }} size="sm" /></div>}
                   {m.kind === 'image' && <button className="b-img" onClick={() => openFile(m)}>{urls[m.file_path] ? <img src={urls[m.file_path]} alt="" /> : <div className="b-img-ph"><Icon n="camera" /></div>}</button>}
@@ -170,7 +195,7 @@ export default function Chat() {
                   {m.kind === 'file' && !isAudio(m) && <button className="b-file" onClick={() => openFile(m)}><div className="ico"><Icon n="file" /></div><div className="grow" style={{ textAlign: 'right', minWidth: 0 }}><div className="t" style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.file_name || 'مستند'}</div><div className="s">{kb(m.size_bytes)} · اضغط للفتح</div></div></button>}
                   {m.kind === 'poll' && <Poll m={m} votes={votes.filter((v) => v.message_id === m.id)} me={me} nameOf={nameOf} total={activeCount} onVote={(idx) => vote(m, idx)} />}
                   {m.body && m.kind !== 'poll' && <div className="b-text">{m.body}</div>}
-                  <div className="b-meta">{time(m.created_at)}{canDel && <button onClick={() => remove(m)} aria-label="حذف"><Icon n="trash" /></button>}</div>
+                  <div className="b-meta">{m.pinned_at && <Icon n="pin" />}{time(m.created_at)}{isAdmin && <button onClick={() => togglePin(m)} aria-label={m.pinned_at ? 'إلغاء التثبيت' : 'تثبيت'} style={m.pinned_at ? { color: 'var(--g7)', opacity: 1 } : {}}><Icon n="pin" /></button>}{canDel && <button onClick={() => remove(m)} aria-label="حذف"><Icon n="trash" /></button>}</div>
                 </div>
               </div>
             </div>

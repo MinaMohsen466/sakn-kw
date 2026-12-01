@@ -21,7 +21,7 @@ const db = {
   house_docs: [{ id: 'd1', house_id: H, title: 'عقد الإيجار 2026', path: 'h/docs/a.pdf', mime: 'application/pdf', size_bytes: 482000, uploaded_by: U1, created_at: new Date().toISOString() }, { id: 'd2', house_id: H, title: 'بطاقة الكهرباء', path: 'h/docs/b.jpg', mime: 'image/jpeg', size_bytes: 120000, uploaded_by: U2, created_at: new Date().toISOString() }],
   chat_messages: [
     { id: 'c1', house_id: H, user_id: U2, kind: 'text', body: 'السلام عليكم شباب، الجمعة مين يطبخ؟', created_at: new Date(Date.now() - 3600e3).toISOString() },
-    { id: 'c2', house_id: H, user_id: U1, kind: 'poll', body: 'وش نطبخ الجمعة؟', poll: { options: ['برياني', 'مكبوس', 'باستا'], multi: false }, created_at: new Date(Date.now() - 3000e3).toISOString() },
+    { id: 'c2', house_id: H, user_id: U1, kind: 'poll', pinned_at: new Date().toISOString(), body: 'وش نطبخ الجمعة؟', poll: { options: ['برياني', 'مكبوس', 'باستا'], multi: false }, created_at: new Date(Date.now() - 3000e3).toISOString() },
     { id: 'c3', house_id: H, user_id: U3, kind: 'file', file_path: 'h/chat/x.pdf', file_name: 'فاتورة الكهرباء نوفمبر.pdf', size_bytes: 220000, created_at: new Date(Date.now() - 1200e3).toISOString() },
     { id: 'c5', house_id: H, user_id: U2, kind: 'file', mime: 'audio/mp4', file_path: 'h/chat/v.m4a', file_name: 'رسالة صوتية 0:07', size_bytes: 40000, created_at: new Date(Date.now() - 900e3).toISOString() },
     { id: 'c4', house_id: H, user_id: U1, kind: 'text', body: 'تمام، صوّتوا 👆', created_at: new Date(Date.now() - 600e3).toISOString() },

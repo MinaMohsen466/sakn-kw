@@ -1,5 +1,6 @@
 // Line icons (24x24, stroke). Use <Icon n="home" />
 const P = {
+"pin": "<path d=\"M9 3.5h6l-1 5 3.5 3.5v1.5h-11V12L10 8.5z\"/><path d=\"M12 13.5V21\"/>",
 "mic": "<rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7\"/>",
 "stop": "<rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2.5\"/>",
 "send": "<path d=\"M20 4 3.5 11l6.5 2.5L12 20z\"/><path d=\"m20 4-10.5 9.5\"/>",
