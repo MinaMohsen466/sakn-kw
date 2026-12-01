@@ -49,26 +49,12 @@ export function PullToRefresh({ onRefresh }) {
   return (
     <div className={'ptr' + (shown ? ' on' : '') + (busy ? ' busy' : '')} style={{ transform: `translate(-50%, ${shown ? Math.max(pull, busy ? TRIGGER : 0) - 50 : -60}px)` }} aria-hidden={!shown}>
       <div className="ptr-pill">
-        <MiniHourglass level={busy ? 0.5 : 1 - p * 0.6} spin={busy} />
-        {(busy || p >= 1) && <span>{busy ? 'جاري التحديث' : 'اترك للتحديث'}</span>}
+        <svg viewBox="0 0 26 26" className={'ptr-ring' + (busy ? ' spin' : '')}>
+          <circle className="bg" cx="13" cy="13" r="10" />
+          <circle className="fg" cx="13" cy="13" r="10" strokeDasharray="62.8" strokeDashoffset={busy ? 44 : 62.8 * (1 - p)} />
+        </svg>
       </div>
     </div>
   );
 }
 
-function MiniHourglass({ level, spin }) {
-  const H = 15, top = H * level, bot = H * (1 - level);
-  return (
-    <svg viewBox="0 0 28 40" className={'ptr-hg' + (spin ? ' spin' : '')}>
-      <defs>
-        <clipPath id="ptrT"><path d="M6 5 H22 C22 13 16 16 14.6 20 H13.4 C12 16 6 13 6 5 Z" /></clipPath>
-        <clipPath id="ptrB"><path d="M13.4 20 H14.6 C16 24 22 27 22 35 H6 C6 27 12 24 13.4 20 Z" /></clipPath>
-      </defs>
-      <rect x="3" y="2" width="22" height="3" rx="1.5" fill="#0E3B2E" />
-      <rect x="3" y="35" width="22" height="3" rx="1.5" fill="#0E3B2E" />
-      <g clipPath="url(#ptrT)"><rect x="0" y={20 - top} width="28" height={top + 0.5} fill="#B8EC5A" /></g>
-      <g clipPath="url(#ptrB)"><rect x="0" y={35 - bot} width="28" height={bot + 0.5} fill="#A8E04A" /></g>
-      <path d="M6 5 H22 C22 13 16 16 14.6 20 C16 24 22 27 22 35 H6 C6 27 12 24 13.4 20 C12 16 6 13 6 5 Z" fill="none" stroke="#1F5A45" strokeWidth="1.4" strokeLinejoin="round" />
-    </svg>
-  );
-}
