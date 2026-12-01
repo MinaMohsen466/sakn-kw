@@ -6,12 +6,13 @@ import { AmountInput, Avatar, CATEGORIES, FilePick, Header, Icon } from '../lib/
 import { uploadReceipt } from '../lib/receipts';
 
 export default function AddExpense() {
-  const { house, active, me, reload } = useHouse();
+  const { house, active, me, reload, can } = useHouse();
+  const forOthers = can('pay_for_others');
   const pre = JSON.parse(sessionStorage.getItem('prefill') || 'null');
   const [amount, setAmount] = useState(pre?.amount ? String(Number(pre.amount).toFixed(3)) : '');
   const [title, setTitle] = useState(pre?.title || '');
   const [cat, setCat] = useState(pre?.category || 'groceries');
-  const [payer, setPayer] = useState(pre?.payer || me.user_id);
+  const [payer, setPayer] = useState((forOthers && pre?.payer) || me.user_id);
   const [mode, setMode] = useState('equal');
   const [sel, setSel] = useState(Object.fromEntries(active.map((m) => [m.user_id, true])));
   const [ratio, setRatio] = useState(Object.fromEntries(active.map((m) => [m.user_id, '1'])));
@@ -25,6 +26,7 @@ export default function AddExpense() {
 
   async function save() {
     setErr('');
+    if (!can('add_expense')) return setErr('ما عندك صلاحية إضافة مصاريف، كلم مدير السكن');
     if (!total) return setErr('اكتب المبلغ');
     if (!weights.some((w) => w > 0)) return setErr('اختر عضو واحد على الأقل');
     setBusy(true);
@@ -54,10 +56,10 @@ export default function AddExpense() {
           <span className="lbl">الفئة</span>
           <div className="chips">{CATEGORIES.map((c) => <button key={c.id} className={'chip' + (cat === c.id ? ' on' : '')} onClick={() => setCat(c.id)}><Icon n={c.icon} />{c.label}</button>)}</div>
         </div>
-        <div>
+        {forOthers ? <div>
           <span className="lbl">من دفع؟</span>
           <div className="chips">{active.map((m) => <button key={m.user_id} className={'chip av' + (payer === m.user_id ? ' on' : '')} onClick={() => setPayer(m.user_id)}>{m.display_name}</button>)}</div>
-        </div>
+        </div> : <div className="banner info"><Icon n="check" />المصروف بيتسجل باسمك إنك أنت اللي دفعت</div>}
         <div>
           <span className="lbl">طريقة التقسيم</span>
           <div className="seg">

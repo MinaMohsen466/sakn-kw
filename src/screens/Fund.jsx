@@ -6,7 +6,7 @@ import { AmountInput, Avatar, Crystal, FilePick, Header, Icon, Sheet } from '../
 import { openReceipt, uploadReceipt } from '../lib/receipts';
 
 export default function Fund() {
-  const { house, active, me, isAdmin, nameOf, memberOf } = useHouse();
+  const { house, active, me, isAdmin, nameOf, memberOf, can } = useHouse();
   const [funds, setFunds] = useState(null);
   const [txns, setTxns] = useState([]);
   const [cur, setCur] = useState(null);
@@ -29,14 +29,14 @@ export default function Fund() {
 
   return (
     <>
-      <Header title="الصندوق" icon="wallet" sub="منفصل تماماً عن مصاريف البيت" right={<button className="ic icl" onClick={() => setSheet('new')} aria-label="صندوق جديد"><Icon n="plus" /></button>} />
+      <Header title="الصندوق" icon="wallet" sub="منفصل تماماً عن مصاريف البيت" right={can('manage_fund') && <button className="ic icl" onClick={() => setSheet('new')} aria-label="صندوق جديد"><Icon n="plus" /></button>} />
       <div className="content">
         {funds.length > 1 && <div className="chips">{funds.map((f) => <button key={f.id} className={'chip' + (f.id === cur ? ' on' : '')} onClick={() => setCur(f.id)}>{f.name}</button>)}</div>}
         {!fund && <div className="card empty">
           <Icon n="wallet" />
           <div className="t" style={{ color: 'var(--g8)', margin: '8px 0' }}>الصندوق مبلغ منفصل يمسكه شخص واحد</div>
           <div>تحدد المبلغ وأمين الصندوق، وهو الوحيد اللي يسجل الخصومات مع الإيصال، والباقي يشوفون بس.</div>
-          <button className="btn" style={{ marginTop: 16 }} onClick={() => setSheet('new')}>إنشاء صندوق</button>
+          {can('manage_fund') ? <button className="btn" style={{ marginTop: 16 }} onClick={() => setSheet('new')}>إنشاء صندوق</button> : <div className="s" style={{ marginTop: 12 }}>مدير السكن هو اللي ينشئ الصندوق</div>}
         </div>}
         {fund && <>
           <div className="hero">

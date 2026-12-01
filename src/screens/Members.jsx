@@ -3,7 +3,7 @@ import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { computeBalances } from '../lib/balances';
 import { fmt } from '../lib/money';
-import { Avatar, Header, Icon, Sheet, waLink, WaButton } from '../lib/ui';
+import { Avatar, defaultPerms, Header, Icon, PermsEditor, PERMS, permOf, Sheet, waLink, WaButton } from '../lib/ui';
 import { normalizePhone, prettyPhone } from '../lib/phone';
 
 async function adminCall(body) {
@@ -16,7 +16,7 @@ async function adminCall(body) {
   return data;
 }
 const credsText = (name, phone, pw) =>
-  `هلا ${name} 👋\nضفتك في تطبيق سكني KWD لمصاريف السكن.\nالرابط: ${location.origin}\nرقم الدخول: ${phone}\nكلمة السر المؤقتة: ${pw}\nغيّر كلمة السر من صفحة الأعضاء ← بياناتي.`;
+  `هلا ${name} 👋\nضفتك في تطبيق سكني KWD لمصاريف السكن.\nالرابط: ${location.origin}\nرقم الدخول: ${phone}\nكلمة السر المؤقتة: ${pw}\nغيّر كلمة السر من: اضغط على اسمك فوق ← حسابي.`;
 
 export default function Members() {
   const { house, members, active, me, isAdmin, data, reload } = useHouse();
@@ -53,10 +53,10 @@ export default function Members() {
         )}
         <div className="card" style={{ padding: '6px 16px' }}>
           {active.map((m) => { const b = balances[m.user_id] || 0; return (
-            <button className="li" key={m.user_id} style={{ width: '100%', textAlign: 'right' }} onClick={() => (isAdmin || m.user_id === me.user_id) && setEdit({ ...m, rent_weight: String(m.rent_weight) })}>
+            <button className="li" key={m.user_id} style={{ width: '100%', textAlign: 'right' }} onClick={() => m.user_id === me.user_id ? (location.hash = '/account') : isAdmin && setEdit({ ...m, rent_weight: String(m.rent_weight) })}>
               <Avatar m={m} />
               <div className="grow">
-                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.role === 'admin' && <span className="pill pl">مدير</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}</div>
+                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.role === 'admin' && <span className="pill pl">مدير</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}{isAdmin && m.role !== 'admin' && PERMS.filter((p) => !p.def && permOf(m, p.k)).map((p) => <span key={p.k} className="pill pn">{p.label}</span>)}{isAdmin && m.role !== 'admin' && !permOf(m, 'add_expense') && <span className="pill pr">بدون مصاريف</span>}</div>
                 <div className="s">{[house.rent_collector === m.user_id && 'محصّل الإيجار', m.room && `غرفة ${m.room}`].filter(Boolean).join(' · ') || ' '}</div>
                 <div className="s" dir="ltr" style={{ textAlign: 'right' }}>{prettyPhone(m.phone)}</div>
               </div>
@@ -94,7 +94,7 @@ export default function Members() {
 }
 
 function AddMember({ house, onClose, onDone }) {
-  const [x, setX] = useState({ display_name: '', phone: '', room: '', email: '' });
+  const [x, setX] = useState({ display_name: '', phone: '', room: '', email: '', role: 'member', perms: defaultPerms() });
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   async function save() {
     const phone = normalizePhone(x.phone);
@@ -102,7 +102,7 @@ function AddMember({ house, onClose, onDone }) {
     if (!phone) return setErr('رقم الهاتف غير صحيح');
     setBusy(true); setErr('');
     try {
-      const r = await adminCall({ action: 'add', house_id: house.id, display_name: x.display_name.trim(), phone, room: x.room.trim() || null, email: x.email.trim() || null });
+      const r = await adminCall({ action: 'add', house_id: house.id, display_name: x.display_name.trim(), phone, room: x.room.trim() || null, email: x.email.trim() || null, role: x.role, perms: x.perms });
       onDone(r.temp_password ? { name: x.display_name.trim(), phone, pw: r.temp_password } : null);
       if (!r.temp_password) alert('العضو عنده حساب من قبل، تمت إضافته للسكن ويدخل بكلمة السر حقته.');
     } catch (e) { setErr(e.message === 'admin only' ? 'الإضافة للمدير فقط' : e.message); setBusy(false); }
@@ -113,21 +113,22 @@ function AddMember({ house, onClose, onDone }) {
       <div><span className="lbl">رقم الهاتف (واتساب) · إجباري</span><input className="inp" type="tel" dir="ltr" value={x.phone} onChange={(e) => setX({ ...x, phone: e.target.value })} placeholder="5000 1234" /></div>
       <div><span className="lbl">الغرفة (اختياري)</span><input className="inp" value={x.room} onChange={(e) => setX({ ...x, room: e.target.value })} /></div>
       <div><span className="lbl">الإيميل (اختياري)</span><input className="inp" type="email" dir="ltr" value={x.email} onChange={(e) => setX({ ...x, email: e.target.value })} /></div>
+      <PermsEditor role={x.role} perms={x.perms} onChange={(v) => setX({ ...x, ...v })} />
       {err && <div className="err">{err}</div>}
-      <button className="btn" disabled={busy} onClick={save}>{busy ? '...' : 'إضافة'}</button>
+      <button className="btn l" disabled={busy} onClick={save}>{busy ? '...' : 'إضافة'}</button>
     </Sheet>
   );
 }
 
 function EditMember({ m, me, house, isAdmin, balance, onCreds, onClose, onDone }) {
-  const [x, setX] = useState({ ...m, phone: m.phone || '', email: m.email || '' });
+  const [x, setX] = useState({ ...m, phone: m.phone || '', email: m.email || '', perms: { ...defaultPerms(), ...(m.perms || {}) } });
   const [pw, setPw] = useState('');
   const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
   const self = m.user_id === me.user_id;
   async function save(patch = {}) {
     const phone = normalizePhone(x.phone);
     if (!phone) return setErr('رقم الهاتف غير صحيح');
-    const row = { display_name: x.display_name.trim(), room: x.room || null, phone, email: x.email.trim() || null, ...(isAdmin ? { role: x.role, rent_weight: Number(x.rent_weight) || 1 } : {}), ...patch };
+    const row = { display_name: x.display_name.trim(), room: x.room || null, phone, email: x.email.trim() || null, ...(isAdmin ? { role: x.role, rent_weight: Number(x.rent_weight) || 1, perms: x.perms } : {}), ...patch };
     const { error } = await supabase.from('members').update(row).eq('house_id', m.house_id).eq('user_id', m.user_id);
     error ? setErr(error.message.includes('only admin') ? 'هذا التعديل للمدير فقط' : error.message) : onDone();
   }
@@ -154,7 +155,7 @@ function EditMember({ m, me, house, isAdmin, balance, onCreds, onClose, onDone }
       <div><span className="lbl">الغرفة</span><input className="inp" value={x.room || ''} onChange={(e) => setX({ ...x, room: e.target.value })} placeholder="مثلاً: 2" /></div>
       {isAdmin && <>
         <div className="row"><span className="lbl">نسبة الإيجار</span><input className="inp" style={{ width: 90, textAlign: 'center' }} inputMode="decimal" value={x.rent_weight} onChange={(e) => setX({ ...x, rent_weight: e.target.value.replace(/[^0-9.]/g, '') })} /></div>
-        <div className="seg"><button className={x.role === 'member' ? 'on' : ''} onClick={() => setX({ ...x, role: 'member' })}>عضو</button><button className={x.role === 'admin' ? 'on' : ''} onClick={() => setX({ ...x, role: 'admin' })}>مدير</button></div>
+        {!self && <PermsEditor role={x.role} perms={x.perms} onChange={(v) => setX({ ...x, ...v })} />}
       </>}
       {err && <div className="err">{err}</div>}
       {msg && <div className="banner pg">{msg}</div>}

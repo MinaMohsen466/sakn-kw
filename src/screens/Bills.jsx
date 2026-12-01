@@ -7,7 +7,8 @@ import { AmountInput, catOf, Crystal, Header, Icon, Sheet } from '../lib/ui';
 const BILL_CATS = [['bills', 'كهرباء وماء'], ['internet', 'إنترنت'], ['cleaner', 'تنظيف'], ['other', 'أخرى']];
 
 export default function Bills() {
-  const { house, active, data, nameOf, rentFor } = useHouse();
+  const { house, active, data, nameOf, rentFor, can } = useHouse();
+  const canEdit = can('edit_bills');
   const rentNow = rentFor(new Date());
   const [bills, setBills] = useState([]);
   const [edit, setEdit] = useState(null);
@@ -29,7 +30,7 @@ export default function Bills() {
   }
   return (
     <>
-      <Header title="الفواتير الثابتة" icon="file" sub="تتكرر كل شهر" right={<button className="ic icl" onClick={() => setEdit({ name: '', category: 'bills', amount: '', day_of_month: 1, payer: active[0]?.user_id, variable: false })} aria-label="فاتورة جديدة"><Icon n="plus" /></button>} />
+      <Header title="الفواتير الثابتة" icon="file" sub="تتكرر كل شهر" right={canEdit && <button className="ic icl" onClick={() => setEdit({ name: '', category: 'bills', amount: '', day_of_month: 1, payer: active[0]?.user_id, variable: false })} aria-label="فاتورة جديدة"><Icon n="plus" /></button>} />
       <div className="content">
         <div className="seg"><button onClick={() => (location.hash = '/expenses')}>كل المصاريف</button><button className="on">الفواتير الثابتة</button></div>
         <div className="hero">
@@ -47,13 +48,13 @@ export default function Bills() {
         {bills.map((b) => (
           <div className="card" key={b.id}>
             <div className="row">
-              <button className="row" style={{ gap: 12, textAlign: 'right' }} onClick={() => setEdit({ ...b, amount: String(b.amount) })}>
+              <button className="row" style={{ gap: 12, textAlign: 'right' }} onClick={() => canEdit && setEdit({ ...b, amount: String(b.amount) })}>
                 <div className="ico"><Icon n={catOf(b.category).icon} /></div>
                 <div><div className="t">{b.name}</div><div className="s">يوم {b.day_of_month}{b.payer ? ` · يدفعه ${nameOf(b.payer)}` : ''}{b.variable ? ' · متغير' : ''}</div></div>
               </button>
               <div style={{ textAlign: 'left' }}><div className="t">{b.variable ? '≈ ' : ''}{fmt(b.amount, { cur: false })}</div>{status(b)}</div>
             </div>
-            {!paidThisMonth(b) && <button className="btn sm o" style={{ width: '100%', marginTop: 10 }} onClick={() => record(b)}>تسجيل فاتورة هذا الشهر</button>}
+            {!paidThisMonth(b) && can('add_expense') && <button className="btn sm o" style={{ width: '100%', marginTop: 10 }} onClick={() => record(b)}>تسجيل فاتورة هذا الشهر</button>}
           </div>
         ))}
         {!bills.length && <div className="empty">أضف الفواتير اللي تتكرر كل شهر: الإنترنت، الكهرباء والماء، عاملة التنظيف...</div>}

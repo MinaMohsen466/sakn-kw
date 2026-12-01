@@ -7,7 +7,7 @@ import { Avatar, CatIcon, catOf, Crystal, Icon } from '../lib/ui';
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'صباح الخير' : 'مساء الخير'; }
 
 export default function Dashboard() {
-  const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor } = useHouse();
+  const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor, can } = useHouse();
   const [m, setM] = useState(monthStart());
   const monthEx = useMemo(() => data.expenses.filter((e) => { const d = new Date(e.spent_on); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); }), [data, m]);
   const rentF = toFils(rentFor(m));
@@ -25,7 +25,7 @@ export default function Dashboard() {
   return (
     <>
       <div className="hdr sticky">
-        <Avatar m={me} />
+        <a href="#/account" aria-label="حسابي" style={{ textDecoration: 'none' }}><Avatar m={me} /></a>
         <div className="grow">
           <div className="s">{greeting()}</div>
           {houses.length > 1 ? (
@@ -60,7 +60,7 @@ export default function Dashboard() {
         </div>
 
         <div className="card qa" style={{ padding: '14px 8px' }}>
-          <a href="#/add" className="hl"><i><Icon n="plus" /></i>مصروف</a>
+          {can('add_expense') ? <a href="#/add" className="hl"><i><Icon n="plus" /></i>مصروف</a> : <a href="#/account"><i><Icon n="user" /></i>حسابي</a>}
           <a href="#/rent"><i><Icon n="key" /></i>الإيجار</a>
           <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
           <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>

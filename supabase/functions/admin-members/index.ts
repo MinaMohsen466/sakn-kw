@@ -10,6 +10,8 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const DOMAIN = "phone.sakn-kw.app";
+const PERMS = ["add_expense", "pay_for_others", "edit_bills", "manage_fund", "upload_docs"];
+const cleanPerms = (p: any) => Object.fromEntries(PERMS.map((k) => [k, !!(p && p[k])]));
 const tempPassword = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
 
 Deno.serve(async (req) => {
@@ -23,6 +25,21 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const { action, house_id } = body;
+
+    // Any signed-in user may change their own login phone number
+    if (action === "change_phone") {
+      const phone = String(body.phone || "");
+      if (!/^[0-9]{10,15}$/.test(phone)) return json({ error: "invalid phone" }, 400);
+      const email = `${phone}@${DOMAIN}`;
+      if (user.email === email) return json({ ok: true });
+      const { data: taken } = await admin.rpc("user_id_by_email", { e: email });
+      if (taken) return json({ error: "phone taken" }, 409);
+      const { error } = await admin.auth.admin.updateUserById(user.id, { email, email_confirm: true, user_metadata: { ...user.user_metadata, phone } });
+      if (error) return json({ error: error.message }, 400);
+      await admin.from("members").update({ phone }).eq("user_id", user.id);
+      return json({ ok: true });
+    }
+
     const { data: me } = await admin.from("members").select("role, active").eq("house_id", house_id).eq("user_id", user.id).maybeSingle();
     if (!me || !me.active || me.role !== "admin") return json({ error: "admin only" }, 403);
 
@@ -44,6 +61,7 @@ Deno.serve(async (req) => {
       }
       const { error } = await admin.from("members").upsert({
         house_id, user_id: uid, display_name: name, phone, email: body.email || null, room: body.room || null, active: true,
+        role: body.role === "admin" ? "admin" : "member", perms: cleanPerms(body.perms),
       }, { onConflict: "house_id,user_id" });
       if (error) return json({ error: error.message }, 400);
       return json({ user_id: uid, temp_password: temp, existed: !temp });

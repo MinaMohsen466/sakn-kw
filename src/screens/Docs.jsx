@@ -10,7 +10,8 @@ const isImg = (d) => (d.mime || '').startsWith('image/');
 const isPdf = (d) => d.mime === 'application/pdf' || /\.pdf$/i.test(d.path);
 
 export default function Docs() {
-  const { house, me, isAdmin, nameOf } = useHouse();
+  const { house, me, isAdmin, nameOf, can } = useHouse();
+  const canUp = can('upload_docs');
   const [docs, setDocs] = useState(null);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(null);
@@ -21,11 +22,11 @@ export default function Docs() {
 
   return (
     <>
-      <Header title="أوراق السكن" icon="archive" sub="العقد، البطاقات، الفواتير الرسمية..." onBack={() => history.back()} right={<button className="ic icl" onClick={() => setAdding(true)} aria-label="رفع ورقة"><Icon n="plus" /></button>} />
+      <Header title="أوراق السكن" icon="archive" sub="العقد، البطاقات، الفواتير الرسمية..." onBack={() => history.back()} right={canUp && <button className="ic icl" onClick={() => setAdding(true)} aria-label="رفع ورقة"><Icon n="plus" /></button>} />
       <div className="content">
-        <button className="card row pick" onClick={() => setAdding(true)}>
+        {canUp && <button className="card row pick" onClick={() => setAdding(true)}>
           <div className="row" style={{ gap: 12 }}><div className="ico hl"><Icon n="plus" /></div><div style={{ textAlign: 'right' }}><div className="t">رفع ورقة جديدة</div><div className="s">صورة أو PDF، تقدر تطبعها أي وقت</div></div></div>
-        </button>
+        </button>}
         {(docs || []).length > 4 && <div style={{ position: 'relative' }}><input className="inp" placeholder="بحث" value={q} onChange={(e) => setQ(e.target.value)} style={{ paddingRight: 44 }} /><span style={{ position: 'absolute', right: 14, top: 15, color: 'var(--muted)' }}><Icon n="search" size={20} /></span></div>}
         {docs && <div className="card" style={{ padding: '6px 16px' }}>
           {list.map((d) => (
@@ -35,7 +36,7 @@ export default function Docs() {
               <span className="s"><Icon n="chevL" /></span>
             </button>
           ))}
-          {!list.length && <div className="empty"><Icon n="archive" /><div>ما في أوراق بعد. ارفع عقد الإيجار أو أي ورقة يحتاجها السكن.</div></div>}
+          {!list.length && <div className="empty"><Icon n="archive" /><div>{canUp ? 'ما في أوراق بعد. ارفع عقد الإيجار أو أي ورقة يحتاجها السكن.' : 'ما في أوراق بعد. مدير السكن يرفعها هنا.'}</div></div>}
         </div>}
       </div>
       {adding && <AddDoc house={house} onClose={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}

@@ -55,7 +55,8 @@ function q(table) {
   }
   return api;
 }
-const session = { user: { id: U1, email: '96550001111@phone.sakn-kw.app' } };
+const AS = localStorage.getItem('asUser') === '2';
+const session = AS ? { user: { id: U2, email: '96550002222@phone.sakn-kw.app', user_metadata: {} } } : { user: { id: U1, email: '96550001111@phone.sakn-kw.app', user_metadata: {} } };
 export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,
@@ -64,7 +65,7 @@ export const supabase = {
   auth: {
     getSession: async () => ({ data: { session: localStorage.getItem('loggedout') ? null : session } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-    signOut: async () => {}, updateUser: async () => ({ error: null }), signInWithPassword: async () => ({ data: {}, error: null }), signUp: async () => ({ data: {}, error: null }),
+    signOut: async () => {}, refreshSession: async () => ({}), updateUser: async () => ({ error: null }), signInWithPassword: async () => ({ data: {}, error: null }), signUp: async () => ({ data: {}, error: null }),
   },
   storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'about:blank' } }) }) },
 };

@@ -12,6 +12,8 @@ import Rent from './screens/Rent';
 import Members from './screens/Members';
 import Docs from './screens/Docs';
 import Summary from './screens/Summary';
+import Account from './screens/Account';
+import { permOf } from './lib/ui';
 import { isoDate, monthStart } from './lib/money';
 
 // Rent amount in force for the month containing date d (changes apply from their month onward)
@@ -88,7 +90,7 @@ export default function App() {
   if (!house) return <div className="center">جاري التحميل...</div>;
 
   const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
-  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d) };
+  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k) };
 
   let Screen = Dashboard, nav = true;
   if (route === '/add') { Screen = AddExpense; nav = false; }
@@ -100,6 +102,7 @@ export default function App() {
   else if (route === '/members') Screen = Members;
   else if (route === '/docs') Screen = Docs;
   else if (route.startsWith('/summary')) Screen = Summary;
+  else if (route === '/account') Screen = Account;
   const base = '/' + ((route.split('/')[1] || '').split('?')[0]);
 
   return (
@@ -108,7 +111,7 @@ export default function App() {
         <Screen />
         {nav && (
           <nav className="nav">
-            {NAV.map(([p, i, l]) => p === '/add'
+            {NAV.filter(([p]) => p !== '/add' || ctx.can('add_expense')).map(([p, i, l]) => p === '/add'
               ? <a key={p} href="#/add" className="fab" aria-label="إضافة مصروف"><Icon n={i} /></a>
               : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && (base === '/fund' || base === '/docs')) ? 'on' : ''}><Icon n={i} />{l}</a>)}
           </nav>

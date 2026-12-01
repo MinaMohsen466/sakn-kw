@@ -81,3 +81,34 @@ export function WaButton({ phone, text, label = 'واتساب' }) {
 }
 
 export const CatIcon = ({ id }) => <Icon n={id === '__rent' ? 'key' : catOf(id).icon} />;
+
+// Member permissions (admins have all of them)
+export const PERMS = [
+  { k: 'add_expense', label: 'يضيف مصاريف', hint: 'يسجل اللي اشتراه، ويكون هو الدافع', def: true },
+  { k: 'pay_for_others', label: 'يختار من دفع', hint: 'يسجل مصروف باسم عضو ثاني', def: false },
+  { k: 'edit_bills', label: 'يعدّل الفواتير الثابتة', hint: 'إضافة وحذف الإنترنت والكهرباء...', def: false },
+  { k: 'manage_fund', label: 'ينشئ صندوق', hint: 'إنشاء صندوق جديد وتعبئته', def: false },
+  { k: 'upload_docs', label: 'يرفع أوراق السكن', hint: 'الكل يشوف ويطبع، الرفع بس لمن عنده الصلاحية', def: false },
+];
+export const defaultPerms = () => Object.fromEntries(PERMS.map((p) => [p.k, p.def]));
+export const permOf = (m, k) => m?.role === 'admin' || (m?.perms?.[k] ?? PERMS.find((p) => p.k === k)?.def ?? false);
+export function PermsEditor({ role, perms, onChange }) {
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <span className="lbl" style={{ margin: 0 }}>الدور</span>
+      <div className="seg">
+        <button type="button" className={role !== 'admin' ? 'on' : ''} onClick={() => onChange({ role: 'member', perms })}>عضو</button>
+        <button type="button" className={role === 'admin' ? 'on' : ''} onClick={() => onChange({ role: 'admin', perms })}>مدير</button>
+      </div>
+      {role === 'admin' ? <div className="s">المدير يقدر يسوي كل شي: الإيجار، الأعضاء، الصلاحيات، الصندوق، الأوراق.</div> : <>
+        <span className="lbl" style={{ margin: '4px 0 0' }}>الصلاحيات</span>
+        {PERMS.map((p) => (
+          <label key={p.k} className="row" style={{ gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <div className="grow"><div className="t" style={{ fontSize: 14 }}>{p.label}</div><div className="s">{p.hint}</div></div>
+            <input type="checkbox" className="chk" checked={!!(perms?.[p.k] ?? p.def)} onChange={(e) => onChange({ role, perms: { ...defaultPerms(), ...perms, [p.k]: e.target.checked } })} />
+          </label>
+        ))}
+      </>}
+    </div>
+  );
+}
