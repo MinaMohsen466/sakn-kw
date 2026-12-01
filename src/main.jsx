@@ -10,6 +10,6 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorke
   const el = document.getElementById('splash');
   const seen = sessionStorage.getItem('splashSeen');
   sessionStorage.setItem('splashSeen', '1');
-  const wait = Math.max(0, (seen ? 300 : 1400) - performance.now());
-  setTimeout(() => { el?.classList.add('out'); setTimeout(() => el?.remove(), 500); }, wait);
+  const wait = seen ? 500 : Math.max(1500, 2400 - performance.now());
+  setTimeout(() => { el?.classList.add('out'); setTimeout(() => el?.remove(), 650); }, wait);
 }
