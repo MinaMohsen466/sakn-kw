@@ -2,6 +2,17 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { normalizePhone, phoneToEmail } from '../lib/phone';
 import { Crystal, Icon } from '../lib/ui';
+// After 5 wrong passwords on this device, wait 30s, then double each time (up to 15 min).
+// The server also limits sign-in attempts per IP; this just slows down guessing on the screen.
+const FAILS = 'loginFails';
+const readFails = () => { try { return JSON.parse(localStorage.getItem(FAILS)) || { n: 0, until: 0 }; } catch { return { n: 0, until: 0 }; } };
+function noteFail() {
+  const f = readFails(); f.n += 1;
+  if (f.n >= 5) f.until = Date.now() + Math.min(15 * 60e3, 30e3 * 2 ** (f.n - 5));
+  localStorage.setItem(FAILS, JSON.stringify(f));
+}
+const waitText = (ms) => { const s = Math.ceil(ms / 1000); return s >= 60 ? `${Math.ceil(s / 60)} دقيقة` : `${s} ثانية`; };
+
 export default function Auth() {
   const [mode, setMode] = useState('login');
   const [phone, setPhone] = useState(''); const [rec, setRec] = useState(''); const [pw, setPw] = useState('');
@@ -11,13 +22,17 @@ export default function Auth() {
     e.preventDefault(); setErr(''); setMsg('');
     const d = normalizePhone(phone);
     if (!d) return setErr('اكتب رقم هاتف صحيح، مثلاً 50001234 أو مع رمز الدولة');
+    const lock = readFails().until - Date.now();
+    if (mode === 'login' && lock > 0) return setErr(`محاولات خاطئة كثيرة. جرّب بعد ${waitText(lock)}.`);
     setBusy(true);
     const email = phoneToEmail(d);
     const fn = mode === 'login' ? supabase.auth.signInWithPassword({ email, password: pw }) : supabase.auth.signUp({ email, password: pw, options: { data: { phone: d, email: rec.trim() || null } } });
     const { data, error } = await fn; setBusy(false);
+    if (!error && mode === 'login') localStorage.removeItem(FAILS);
     if (error) {
       const m = error.message;
-      setErr(m.includes('Invalid login') ? 'رقم الهاتف أو كلمة السر غير صحيحة' : m.includes('not confirmed') ? 'الحساب غير مفعّل بعد، تواصل مع مدير السكن' : m.includes('already registered') ? 'الرقم مسجل من قبل، سجل دخول' : m.includes('least 6') ? 'كلمة السر لازم 6 أحرف على الأقل' : m.includes('rate limit') ? 'محاولات كثيرة، جرب بعد شوي' : m);
+      if (mode === 'login' && m.includes('Invalid login')) noteFail();
+      setErr(m.includes('Invalid login') ? 'رقم الهاتف أو كلمة السر غير صحيحة' : m.includes('not confirmed') ? 'الحساب غير مفعّل بعد، تواصل مع مدير السكن' : m.includes('already registered') ? 'الرقم مسجل من قبل، سجل دخول' : /least \d+/.test(m) ? 'كلمة السر لازم 8 أحرف على الأقل' : m.includes('rate limit') ? 'محاولات كثيرة، جرب بعد شوي' : m);
     } else if (mode === 'signup' && !data.session) setMsg('تم إنشاء الحساب لكنه يحتاج تفعيل من إعدادات التطبيق. تواصل مع مدير السكن.');
   }
   return (

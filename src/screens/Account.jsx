@@ -14,7 +14,7 @@ export default function Account() {
   const [room, setRoom] = useState(me.room || '');
   const [email, setEmail] = useState(me.email || session.user.user_metadata?.email || '');
   const [phone, setPhone] = useState(/^965\d{8}$/.test(loginPhone) ? loginPhone.slice(3) : loginPhone);
-  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [cur, setCur] = useState('');
   const [note, setNote] = useState({}); const [busy, setBusy] = useState('');
   const say = (k, ok, text) => setNote({ [k]: { ok, text } });
   const Note = ({ k }) => note[k] ? <div className={note[k].ok ? 'banner pg' : 'err'}>{note[k].text}</div> : null;
@@ -52,11 +52,16 @@ export default function Account() {
   async function savePw() {
     if (pw.length < 8) return say('pw', false, 'كلمة السر لازم 8 أحرف على الأقل');
     if (pw !== pw2) return say('pw', false, 'كلمتين السر مو متطابقتين');
+    if (!cur) return say('pw', false, 'اكتب كلمة السر الحالية');
     setBusy('pw');
+    // confirm the current password first, so nobody can change it from an unlocked phone
+    const { data: { session: s } } = await supabase.auth.getSession();
+    const { error: bad } = await supabase.auth.signInWithPassword({ email: s.user.email, password: cur });
+    if (bad) { setBusy(''); return say('pw', false, 'كلمة السر الحالية غير صحيحة'); }
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy('');
     if (error) return say('pw', false, error.message.includes('different') ? 'اختر كلمة سر غير القديمة' : error.message);
-    setPw(''); setPw2(''); say('pw', true, 'تم تغيير كلمة السر ✓');
+    setPw(''); setPw2(''); setCur(''); say('pw', true, 'تم تغيير كلمة السر ✓');
   }
 
   const myPerms = me.role === 'admin' ? ['كل الصلاحيات (مدير)'] : PERMS.filter((p) => permOf(me, p.k)).map((p) => p.label);
@@ -92,7 +97,8 @@ export default function Account() {
 
         <div className="sec">كلمة السر</div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <input className="inp" type="password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="كلمة سر جديدة" />
+          <input className="inp" type="password" dir="ltr" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" placeholder="كلمة السر الحالية" />
+          <input className="inp" type="password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="كلمة سر جديدة (8 أحرف على الأقل)" />
           <input className="inp" type="password" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" placeholder="أعد كتابتها" />
           <Note k="pw" />
           <button className="btn o" disabled={busy === 'pw'} onClick={savePw}><Icon n="lock" />{busy === 'pw' ? '...' : 'تغيير كلمة السر'}</button>
