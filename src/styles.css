@@ -193,3 +193,13 @@ select.inp{appearance:none}
   .hero{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pill,.bar i,.av{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* chat tabs + private chats */
+.chat-tabs{margin:0;padding:8px 12px 6px;position:sticky;top:calc(94px + env(safe-area-inset-top));z-index:9;background:linear-gradient(#EEF6F1 80%,rgba(238,246,241,0))}.chat-tabs+.pin-bar,.chat-tabs~.pin-bar{top:calc(150px + env(safe-area-inset-top))}.chat-tabs .seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.tab-badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;display:inline-grid;place-items:center}
+.dm-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 10px;border-radius:16px;text-align:right}
+.dm-row+.dm-row{border-top:1px solid rgba(14,59,46,.06)}
+.dm-row:active{background:rgba(14,59,46,.05)}
+.dm-av{width:46px;height:46px;border-radius:16px;background:linear-gradient(145deg,var(--g7),var(--g9));color:var(--lime);display:grid;place-items:center;font-weight:800;font-size:19px;flex-shrink:0}
+.dm-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.dm-top b{font-size:15px;color:var(--g8)}
+.dm-bot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px}
+.dm-prev{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

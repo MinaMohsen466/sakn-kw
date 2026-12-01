@@ -37,18 +37,21 @@ Deno.serve(async (req) => {
     ]);
     webpush.setVapidDetails(cfg.vapid_subject, cfg.vapid_public, cfg.vapid_private);
     const sender = members?.find((x: any) => x.user_id === user.id)?.display_name || "عضو";
-    const targets = (members || []).filter((x: any) => x.active && x.user_id !== user.id).map((x: any) => x.user_id);
+    // A private message goes only to its recipient; a group message to everyone else in the house.
+    const targets = (members || []).filter((x: any) => x.active && x.user_id !== user.id && (!m.to_user || x.user_id === m.to_user)).map((x: any) => x.user_id);
     if (!targets.length) return json({ sent: 0 });
     const { data: subs } = await admin.from("push_subscriptions").select("*").in("user_id", targets);
 
     const hname = house?.name || "سكني KWD";
     const mentioned = new Set<string>(m.mentions || []);
-    const normal = JSON.stringify({ title: `${sender} · ${hname}`, body: preview(m), url: "/#/chat", tag: "chat-" + m.house_id });
+    const normal = m.to_user
+      ? JSON.stringify({ title: `🔒 ${sender} · رسالة خاصة`, body: preview(m), url: "/#/chat/" + user.id, tag: "dm-" + m.house_id + "-" + user.id })
+      : JSON.stringify({ title: `${sender} · ${hname}`, body: preview(m), url: "/#/chat", tag: "chat-" + m.house_id });
     const ping = JSON.stringify({ title: `📣 ${sender} ذكرك · ${hname}`, body: preview(m), url: "/#/chat", tag: "mention-" + m.id });
     let sent = 0;
     await Promise.all((subs || []).map(async (s: any) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, mentioned.has(s.user_id) ? ping : normal, { TTL: 86400, urgency: "high" });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, !m.to_user && mentioned.has(s.user_id) ? ping : normal, { TTL: 86400, urgency: "high" });
         sent++;
       } catch (e: any) {
         if (e?.statusCode === 404 || e?.statusCode === 410) await admin.from("push_subscriptions").delete().eq("endpoint", s.endpoint);

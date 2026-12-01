@@ -25,8 +25,11 @@ const db = {
     { id: 'c3', house_id: H, user_id: U3, kind: 'file', file_path: 'h/chat/x.pdf', file_name: 'فاتورة الكهرباء نوفمبر.pdf', size_bytes: 220000, created_at: new Date(Date.now() - 1200e3).toISOString() },
     { id: 'c5', house_id: H, user_id: U2, kind: 'file', mime: 'audio/mp4', file_path: 'h/chat/v.m4a', file_name: 'رسالة صوتية 0:07', size_bytes: 40000, created_at: new Date(Date.now() - 900e3).toISOString() },
     { id: 'c6', house_id: H, user_id: U3, kind: 'text', body: '@مينا الفاتورة وصلت، @الكل حوّلوا قبل الخميس', mentions: [U1, U2], edited_at: new Date().toISOString(), created_at: new Date(Date.now() - 800e3).toISOString() },
+    { id: 'd1', house_id: H, user_id: U2, to_user: U1, kind: 'text', body: 'مينا، أقدر أحوّل لك حصتي الأسبوع الجاي؟', created_at: new Date(Date.now() - 500e3).toISOString() },
+    { id: 'd2', house_id: H, user_id: U3, to_user: U2, kind: 'text', body: 'سر بين يوسف وأحمد', created_at: new Date(Date.now() - 400e3).toISOString() },
     { id: 'c4', house_id: H, user_id: U1, kind: 'text', body: 'تمام، صوّتوا 👆', created_at: new Date(Date.now() - 600e3).toISOString() },
   ],
+  dm_seed: null,
   poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
   settlements: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
@@ -37,6 +40,7 @@ function q(table) {
   const api = {
     select(s, o) { if (o && o.head) { api._head = true; } if (op === 'select') sel = s || '*'; else sel = s || '*'; return api; },
     eq(k, v) { filters.push((r) => r[k] === v); return api; },
+    is(k, v) { filters.push((r) => (r[k] ?? null) === v); return api; },
     neq(k, v) { filters.push((r) => r[k] !== v); return api; },
     gt(k, v) { filters.push((r) => r[k] > v); return api; },
     limit() { return api; },

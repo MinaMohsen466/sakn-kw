@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useHouse } from '../App';
+import { go, useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { Avatar, Header, Icon, Sheet } from '../lib/ui';
 import { ask, notify } from '../lib/dialog';
@@ -30,7 +30,11 @@ async function compress(file, max = 1600) {
 }
 
 export default function Chat() {
-  const { house, me, isAdmin, memberOf, nameOf, members, markChatRead } = useHouse();
+  const { house, me, isAdmin: houseAdmin, memberOf, nameOf, members, markChatRead, unread, dmUnread } = useHouse();
+  // '#/chat' is the house group; '#/chat/<user id>' is a private chat with one member
+  const peer = (location.hash.match(/^#\/chat\/([\w-]+)/) || [])[1] || null;
+  const isAdmin = houseAdmin && !peer; // admin powers (pin, delete others) only apply in the group
+  const belongs = (m) => peer ? ((m.user_id === me.user_id && m.to_user === peer) || (m.user_id === peer && m.to_user === me.user_id)) : !m.to_user;
   const [msgs, setMsgs] = useState(null);
   const [votes, setVotes] = useState([]);
   const [urls, setUrls] = useState({});
@@ -56,33 +60,36 @@ export default function Chat() {
   const endRef = useRef(null); const fileRef = useRef(null); const imgRef = useRef(null);
 
   async function load() {
-    const { data } = await supabase.from('chat_messages').select('*').eq('house_id', house.id).order('created_at', { ascending: false }).limit(200);
-    setMsgs((data || []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at)));
+    const base = () => supabase.from('chat_messages').select('*').eq('house_id', house.id);
+    const parts = peer
+      ? await Promise.all([base().eq('user_id', me.user_id).eq('to_user', peer).order('created_at', { ascending: false }).limit(200), base().eq('user_id', peer).eq('to_user', me.user_id).order('created_at', { ascending: false }).limit(200)])
+      : [await base().is('to_user', null).order('created_at', { ascending: false }).limit(200)];
+    setMsgs(parts.flatMap((x) => x.data || []).filter(belongs).sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(-200));
     const { data: v } = await supabase.from('poll_votes').select('*').eq('house_id', house.id);
     setVotes(v || []);
   }
   useEffect(() => {
     load();
-    const ch = supabase.channel('chat-' + house.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${house.id}` }, (p) => setMsgs((l) => l && !l.some((x) => x.id === p.new.id) ? [...l, p.new] : l))
+    const ch = supabase.channel('chat-' + house.id + (peer || ''))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${house.id}` }, (p) => belongs(p.new) && setMsgs((l) => l && !l.some((x) => x.id === p.new.id) ? [...l, p.new] : l))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${house.id}` }, (p) => setMsgs((l) => l && l.map((x) => x.id === p.new.id ? { ...x, ...p.new } : x)))
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, (p) => setMsgs((l) => l && l.filter((x) => x.id !== p.old.id)))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes', filter: `house_id=eq.${house.id}` }, () => supabase.from('poll_votes').select('*').eq('house_id', house.id).then(({ data }) => setVotes(data || [])))
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [house.id]);
+  }, [house.id, peer]);
 
   useEffect(() => {
     if (!msgs) return;
     setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 60);
-    markChatRead();
+    markChatRead(peer);
     const need = msgs.filter((m) => (m.kind === 'image' || isAudio(m)) && m.file_path && !urls[m.file_path]);
     if (need.length) Promise.all(need.map((m) => signedUrl(m.file_path).then((u) => [m.file_path, u]).catch(() => null)))
       .then((r) => setUrls((o) => ({ ...o, ...Object.fromEntries(r.filter(Boolean)) })));
   }, [msgs]);
 
   async function insert(row) {
-    const { data, error } = await supabase.from('chat_messages').insert({ house_id: house.id, user_id: me.user_id, ...row }).select().single();
+    const { data, error } = await supabase.from('chat_messages').insert({ house_id: house.id, user_id: me.user_id, to_user: peer, ...row }).select().single();
     if (error) throw error;
     setMsgs((l) => l.some((x) => x.id === data.id) ? l : [...l, data]);
     notifyChat(data.id);
@@ -112,7 +119,7 @@ export default function Chat() {
   }
   function startEdit(m) { setEditing(m); setText(m.body || ''); setMenu(false); setTimeout(() => taRef.current?.focus(), 50); }
   // @mention suggestions: active when the text ends with "@something"
-  const mq = (text.match(/(?:^|\s)@([^\s@]*)$/u) || [])[1];
+  const mq = peer ? undefined : (text.match(/(?:^|\s)@([^\s@]*)$/u) || [])[1];
   const suggestions = mq === undefined ? [] : [{ user_id: ALL, display_name: 'الكل' }, ...active.filter((x) => x.user_id !== me.user_id)].filter((x) => x.display_name.includes(mq));
   function pick(x) {
     setText(text.replace(/@([^\s@]*)$/u, '@' + x.display_name + ' '));
@@ -222,8 +229,11 @@ export default function Chat() {
 
   return (
     <div className="chat">
-      <Header title="دردشة السكن" icon="chat" sub={`${house.name} · ${activeCount} أعضاء`}
-        right={push === 'default' ? <button className="btn l sm" onClick={turnOnPush}><Icon n="bell" />فعّل الإشعارات</button> : push === 'granted' ? <span className="pill pg"><Icon n="bell" />الإشعارات مفعّلة</span> : null} />
+      {peer
+        ? <Header title={nameOf(peer)} onBack={() => go('/dms')} sub={<span className="row" style={{ gap: 4, justifyContent: 'flex-start' }}><Icon n="lock" size={12} />محادثة خاصة، ما يشوفها غيركم</span>} />
+        : <Header title="دردشة السكن" icon="chat" sub={`${house.name} · ${activeCount} أعضاء`}
+        right={push === 'default' ? <button className="btn l sm" onClick={turnOnPush}><Icon n="bell" />فعّل الإشعارات</button> : push === 'granted' ? <span className="pill pg"><Icon n="bell" />الإشعارات مفعّلة</span> : null} />}
+      {!peer && <ChatTabs dmUnread={dmUnread} />}
       {push === 'need-install' && <div className="banner info" style={{ margin: '8px 12px 0' }}><Icon n="bell" />عشان توصلك الإشعارات على الآيفون: ثبّت التطبيق على الشاشة الرئيسية من Safari وافتحه من الأيقونة.</div>}
       {push === 'denied' && <div className="banner pa" style={{ margin: '8px 12px 0' }}><Icon n="bell" />الإشعارات مقفولة. فعّلها من إعدادات الجوال ← الإشعارات ← سكني KWD.</div>}
       {pins.length > 0 && (() => { const k = pinIdx % pins.length, p = pins[k]; return (
@@ -245,7 +255,7 @@ export default function Chat() {
           const mine = m.user_id === me.user_id;
           const prev = msgs[i - 1];
           const newDay = !prev || dayKey(prev.created_at) !== dayKey(m.created_at);
-          const showName = !mine && (newDay || prev.user_id !== m.user_id);
+          const showName = !peer && !mine && (newDay || prev.user_id !== m.user_id);
           const canDel = mine || isAdmin;
           return (
             <div key={m.id}>
@@ -274,7 +284,7 @@ export default function Chat() {
         {editing && <div className="edit-bar"><Icon n="edit" /><span className="grow s" style={{ fontWeight: 700 }}>تعديل الرسالة</span><button onClick={() => { setEditing(null); setText(''); }} aria-label="إلغاء التعديل"><Icon n="x" /></button></div>}
         {suggestions.length > 0 && <div className="mention-list card">{suggestions.map((x) => <button key={x.user_id} onClick={() => pick(x)}>{x.user_id === ALL ? <span className="av sm">@الكل</span> : <Avatar m={x} size="sm" />}<span className="s">{x.user_id === ALL ? 'تنبيه كل الأعضاء' : 'إشارة'}</span></button>)}</div>}
         <button className="ic icl" onClick={() => setMenu(!menu)} aria-label="إرفاق" disabled={busy}><Icon n={menu ? 'x' : 'plus'} /></button>
-        <textarea ref={taRef} className="inp" rows={1} placeholder={busy ? 'جاري الإرسال...' : 'اكتب رسالة... (@ للإشارة)'} value={text} onChange={(e) => setText(e.target.value)}
+        <textarea ref={taRef} className="inp" rows={1} placeholder={busy ? 'جاري الإرسال...' : peer ? 'اكتب رسالة خاصة...' : 'اكتب رسالة... (@ للإشارة)'} value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         {rec && <div className="rec-bar"><span className="rec-dot" /><b>{mmss(rec.secs)}</b><span className="s">جاري التسجيل...</span><button className="s" style={{ marginRight: 'auto', color: 'var(--red)', fontWeight: 700 }} onClick={() => stopRec(true)}>إلغاء</button></div>}
         {text.trim() || busy ? <button className="ic send" onClick={send} disabled={busy || !text.trim()} aria-label="إرسال"><Icon n="send" /></button>
@@ -284,7 +294,7 @@ export default function Chat() {
           <div className="attach card">
             <button onClick={() => imgRef.current.click()}><div className="ico"><Icon n="camera" /></div>صورة</button>
             <button onClick={() => fileRef.current.click()}><div className="ico"><Icon n="file" /></div>مستند</button>
-            <button onClick={() => { setMenu(false); setPoll(true); }}><div className="ico hl"><Icon n="chart" /></div>تصويت</button>
+            {!peer && <button onClick={() => { setMenu(false); setPoll(true); }}><div className="ico hl"><Icon n="chart" /></div>تصويت</button>}
           </div>
         )}
         <input ref={imgRef} type="file" accept="image/*" hidden onChange={(e) => { sendFile(e.target.files[0], true); e.target.value = ''; }} />
@@ -367,5 +377,14 @@ function MsgSheet({ m, mine, isAdmin, label, onClose, onCopy, onEdit, onPin, onD
         <button className="cancel" onClick={onClose}>إلغاء</button>
       </div>
     </div>
+  );
+}
+
+export function ChatTabs({ dmUnread = 0, unread = 0, dms = false }) {
+  return (
+    <div className="chat-tabs"><div className="seg">
+      <button className={dms ? '' : 'on'} onClick={() => go('/chat')}><Icon n="users" size={16} />الجروب{dms && unread > 0 && <span className="tab-badge">{unread}</span>}</button>
+      <button className={dms ? 'on' : ''} onClick={() => go('/dms')}><Icon n="lock" size={16} />خاص{!dms && dmUnread > 0 && <span className="tab-badge">{dmUnread}</span>}</button>
+    </div></div>
   );
 }

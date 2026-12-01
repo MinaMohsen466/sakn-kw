@@ -15,6 +15,7 @@ import Summary from './screens/Summary';
 import Account from './screens/Account';
 import Chat from './screens/Chat';
 import Activate from './screens/Activate';
+import Dms from './screens/Dms';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
 import { refreshPush } from './lib/push';
@@ -54,7 +55,18 @@ export default function App() {
   const [rentChanges, setRentChanges] = useState([]);
   const [unread, setUnread] = useState(0);
   const readKey = 'chatRead:' + houseId;
-  const markChatRead = useCallback(() => { localStorage.setItem(readKey, new Date().toISOString()); setUnread(0); }, [readKey]);
+  const [dmUnread, setDmUnread] = useState(0);
+  const dmKey = (peer) => `dmRead:${houseId}:${peer}`;
+  // private messages to me that arrived after I last opened that chat
+  const countDm = useCallback(async () => {
+    if (!houseId || !session) return;
+    const { data } = await supabase.from('chat_messages').select('user_id, created_at').eq('house_id', houseId).eq('to_user', session.user.id).order('created_at', { ascending: false }).limit(300);
+    setDmUnread((data || []).filter((m) => m.created_at > (localStorage.getItem(dmKey(m.user_id)) || '1970')).length);
+  }, [houseId, session]);
+  const markChatRead = useCallback((peer) => {
+    if (peer) { localStorage.setItem(dmKey(peer), new Date().toISOString()); countDm(); return; }
+    localStorage.setItem(readKey, new Date().toISOString()); setUnread(0);
+  }, [readKey, countDm]);
   const route = useRoute();
 
   useEffect(() => {
@@ -92,11 +104,14 @@ export default function App() {
   useEffect(() => {
     if (!houseId || !session) return;
     const since = localStorage.getItem('chatRead:' + houseId) || '1970-01-01';
-    supabase.from('chat_messages').select('id', { count: 'exact', head: true }).eq('house_id', houseId).neq('user_id', session.user.id).gt('created_at', since)
+    countDm();
+    supabase.from('chat_messages').select('id', { count: 'exact', head: true }).eq('house_id', houseId).is('to_user', null).neq('user_id', session.user.id).gt('created_at', since)
       .then(({ count }) => setUnread(count || 0));
     const ch = supabase.channel('unread-' + houseId)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${houseId}` }, (p) => {
-        if (p.new.user_id !== session.user.id && !location.hash.startsWith('#/chat')) setUnread((n) => n + 1);
+        if (p.new.user_id === session.user.id) return;
+        if (!p.new.to_user) { if (location.hash !== '#/chat') setUnread((n) => n + 1); }
+        else if (p.new.to_user === session.user.id && location.hash !== '#/chat/' + p.new.user_id) setDmUnread((n) => n + 1);
       }).subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [houseId, session]);
@@ -112,7 +127,7 @@ export default function App() {
 
   const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
   if (me.verified_at === null) return <Activate me={me} house={house} onDone={reload} />;
-  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, markChatRead };
+  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, dmUnread, markChatRead };
 
   let Screen = Dashboard, nav = true;
   if (route === '/add') { Screen = AddExpense; nav = false; }
@@ -125,19 +140,20 @@ export default function App() {
   else if (route === '/docs') Screen = Docs;
   else if (route.startsWith('/summary')) Screen = Summary;
   else if (route === '/account') Screen = Account;
-  else if (route === '/chat') Screen = Chat;
+  else if (route === '/chat' || route.startsWith('/chat/')) Screen = Chat;
+  else if (route === '/dms') Screen = Dms;
   const base = '/' + ((route.split('/')[1] || '').split('?')[0]);
 
   return (
     <Ctx.Provider value={ctx}>
       <div className={'app' + (nav ? '' : ' nonav')}>
-        <Screen />
+        <Screen key={route} />
         <Dialogs />
         {nav && (
           <nav className="nav">
             {NAV.filter(([p]) => p !== '/add' || ctx.can('add_expense')).map(([p, i, l]) => p === '/add'
               ? <a key={p} href="#/add" className="fab" aria-label="إضافة مصروف"><Icon n={i} /></a>
-              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && (base === '/fund' || base === '/docs' || base === '/rent')) ? 'on' : ''}><Icon n={i} />{l}{p === '/chat' && unread > 0 && base !== '/chat' && <span className="badge">{unread > 99 ? '99+' : unread}</span>}</a>)}
+              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && (base === '/fund' || base === '/docs' || base === '/rent')) || (p === '/chat' && base === '/dms') ? 'on' : ''}><Icon n={i} />{l}{p === '/chat' && unread + dmUnread > 0 && base !== '/chat' && base !== '/dms' && <span className="badge">{unread + dmUnread > 99 ? '99+' : unread + dmUnread}</span>}</a>)}
           </nav>
         )}
       </div>
