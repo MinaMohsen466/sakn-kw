@@ -7,7 +7,16 @@ const db = {
     { house_id: H, user_id: U2, display_name: 'أحمد', role: 'member', phone: '96550002222', rent_weight: 1, room: '2', active: true, joined_at: '2' },
     { house_id: H, user_id: U3, display_name: 'يوسف', role: 'member', phone: '96550003333', rent_weight: 1, room: null, active: true, joined_at: '3' },
   ],
-  expenses: [], expense_splits: [], recurring_bills: [{ id: 'b1', house_id: H, name: 'إنترنت زين', category: 'internet', amount: 18, variable: false, day_of_month: 5, payer: U2, active: true }],
+  expenses: [
+    { id: 'e1', house_id: H, amount: 24.75, category: 'groceries', title: 'مشتريات الجمعية', paid_by: U2, spent_on: new Date().toISOString().slice(0, 10), created_by: U2 },
+    { id: 'e2', house_id: H, amount: 12, category: 'cleaning', title: 'منظفات', paid_by: U1, spent_on: new Date().toISOString().slice(0, 10), created_by: U1 },
+    { id: 'e3', house_id: H, amount: 35, category: 'maintenance', title: 'تصليح المكيف', paid_by: U3, spent_on: new Date().toISOString().slice(0, 10), created_by: U3 },
+  ],
+  expense_splits: [
+    { expense_id: 'e1', user_id: U1, share: 8.25 }, { expense_id: 'e1', user_id: U2, share: 8.25 }, { expense_id: 'e1', user_id: U3, share: 8.25 },
+    { expense_id: 'e2', user_id: U1, share: 4 }, { expense_id: 'e2', user_id: U2, share: 4 }, { expense_id: 'e2', user_id: U3, share: 4 },
+    { expense_id: 'e3', user_id: U1, share: 11.667 }, { expense_id: 'e3', user_id: U2, share: 11.667 }, { expense_id: 'e3', user_id: U3, share: 11.666 },
+  ], recurring_bills: [{ id: 'b1', house_id: H, name: 'إنترنت زين', category: 'internet', amount: 18, variable: false, day_of_month: 5, payer: U2, active: true }],
   rent_changes: [{ id: 'rc0', house_id: H, from_month: '2000-01-01', amount: 850 }, { id: 'rc1', house_id: H, from_month: (() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 1); return d.toISOString().slice(0, 8) + '01'; })(), amount: 900, note: 'تجديد العقد' }],
   house_docs: [{ id: 'd1', house_id: H, title: 'عقد الإيجار 2026', path: 'h/docs/a.pdf', mime: 'application/pdf', size_bytes: 482000, uploaded_by: U1, created_at: new Date().toISOString() }, { id: 'd2', house_id: H, title: 'بطاقة الكهرباء', path: 'h/docs/b.jpg', mime: 'image/jpeg', size_bytes: 120000, uploaded_by: U2, created_at: new Date().toISOString() }],
   settlements: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],

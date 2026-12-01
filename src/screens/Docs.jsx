@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { shortDate } from '../lib/money';
-import { Header, Icon, Sheet } from '../lib/ui';
+import { Header, Icon, Sheet, waLink } from '../lib/ui';
 import { signedUrl, uploadDoc } from '../lib/receipts';
 
 const kb = (b) => !b ? '' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
@@ -86,6 +86,21 @@ function DocSheet({ d, canDelete, nameOf, onClose, onDeleted }) {
       w.document.close();
     } else window.open(url, '_blank');
   }
+  async function share() {
+    setErr('');
+    try {
+      const blob = await (await fetch(url)).blob();
+      const ext = (d.path.split('.').pop() || '').toLowerCase();
+      const file = new File([blob], `${d.title}.${ext}`, { type: d.mime || blob.type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: d.title }); return; }
+    } catch (e) { if (e?.name === 'AbortError') return; }
+    // fallback: a link valid for 7 days, sent on WhatsApp
+    try {
+      const link = await supabase.storage.from('receipts').createSignedUrl(d.path, 604800);
+      if (link.error) throw link.error;
+      window.open(waLink(`${d.title}\n${link.data.signedUrl}\n(الرابط صالح 7 أيام)`), '_blank');
+    } catch { setErr('تعذرت المشاركة'); }
+  }
   async function download() { try { location.href = await signedUrl(d.path, { download: d.title }); } catch { setErr('تعذر التحميل'); } }
   async function del() {
     if (!confirm(`حذف "${d.title}"؟ ما يمكن استرجاعه.`)) return;
@@ -101,8 +116,9 @@ function DocSheet({ d, canDelete, nameOf, onClose, onDeleted }) {
       {err && <div className="err">{err}</div>}
       <div className="row" style={{ gap: 10 }}>
         <button className="btn l" style={{ flex: 1 }} disabled={!url} onClick={print}><Icon n="file" />{isImg(d) ? 'طباعة' : 'فتح وطباعة'}</button>
-        <button className="btn o" style={{ flex: 1 }} disabled={!url} onClick={download}>تحميل</button>
+        <button className="btn o" style={{ flex: 1 }} disabled={!url} onClick={share}><Icon n="share" />مشاركة</button>
       </div>
+      <button className="btn o" disabled={!url} onClick={download}><Icon n="download" />تحميل</button>
       {canDelete && <button className="btn o" style={{ color: 'var(--red)' }} onClick={del}><Icon n="trash" />حذف</button>}
     </Sheet>
   );

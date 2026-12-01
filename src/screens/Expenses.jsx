@@ -16,7 +16,7 @@ export default function Expenses() {
   }
   return (
     <>
-      <Header title="المصاريف" icon="receipt" sub={`${data.expenses.length} مصروف`} />
+      <Header title="المصاريف" icon="receipt" sub={`${data.expenses.length} مصروف`} right={<a className="ic icl" href="#/summary" aria-label="ملخص الشهر"><Icon n="chart" /></a>} />
       <div className="content">
         <div className="seg"><button className="on">كل المصاريف</button><button onClick={() => (location.hash = '/bills')}>الفواتير الثابتة</button></div>
         <div style={{ position: 'relative' }}><input className="inp" placeholder="بحث" value={q} onChange={(e) => setQ(e.target.value)} style={{ paddingRight: 44 }} /><span style={{ position: 'absolute', right: 14, top: 15, color: 'var(--muted)' }}><Icon n="search" size={20} /></span></div>

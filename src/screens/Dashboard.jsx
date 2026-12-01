@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useHouse, go } from '../App';
 import { computeBalances } from '../lib/balances';
-import { fmt, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
+import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
 import { Avatar, CatIcon, catOf, Crystal, Icon } from '../lib/ui';
 
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'صباح الخير' : 'مساء الخير'; }
@@ -47,10 +47,10 @@ export default function Dashboard() {
               <span className="s" style={{ minWidth: 104, textAlign: 'center' }}>مصاريف {monthLabel(m)}</span>
               <button className="ic" style={{ width: 32, height: 32, borderRadius: 10, opacity: isNow ? 0.35 : 1 }} disabled={isNow} onClick={() => shift(1)} aria-label="الشهر التالي"><Icon n="chevL" /></button>
             </div>
-            {rentF > 0 && <span className="pill pd">مع الإيجار</span>}
+            <a className="pill pd" href={`#/summary?m=${isoDate(m)}`} style={{ textDecoration: 'none', padding: '6px 10px' }}><Icon n="chart" />ملخص الشهر</a>
           </div>
           <div className="big" style={{ marginTop: 6 }}>{fmt(totalFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
-          <div className="s" style={{ marginTop: 2 }}>حصة كل عضو <b style={{ color: '#fff' }}>{fmt(active.length ? totalFils / active.length / 1000 : 0)}</b> · {active.length} أعضاء</div>
+          <div className="s" style={{ marginTop: 2 }}>{rentF > 0 ? 'مع الإيجار · ' : ''}حصة كل عضو <b style={{ color: '#fff' }}>{fmt(active.length ? totalFils / active.length / 1000 : 0)}</b> · {active.length} أعضاء</div>
           <div className="row" style={{ marginTop: 16, gap: 10 }}>
             <button className="btn l sm" style={{ flex: 1, ...(myBal < 0 ? { background: '#FCE5E6', color: 'var(--red)', boxShadow: 'none' } : {}) }} onClick={() => go('/settle')}>
               {myBal === 0 ? 'حسابك مصفّى ✓' : <>{myBal > 0 ? 'لك' : 'عليك'} <span dir="ltr">{fmt(Math.abs(myBal) / 1000, { cur: false })}</span></>}

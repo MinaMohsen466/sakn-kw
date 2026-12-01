@@ -120,3 +120,16 @@ select.inp{appearance:none}
 .auth-card{background:rgba(250,253,251,.97);margin:-36px 16px 0;position:relative;z-index:2;display:flex;flex-direction:column;gap:14px}
 .phone-in{display:flex;gap:8px;direction:ltr}
 .phone-in .cc{height:52px;padding:0 14px;border-radius:16px;background:rgba(14,59,46,.06);display:flex;align-items:center;font-weight:800;white-space:nowrap}
+
+.printonly{display:none}
+@media print{
+  @page{margin:12mm}
+  body{background:#fff!important}
+  .nav,.noprint,.hdr .ic{display:none!important}
+  .printonly{display:block}
+  .app{padding:0!important;max-width:none}
+  .hdr.sticky{position:static;background:none;border:0;backdrop-filter:none}
+  .card{box-shadow:none;border:1px solid #dfe8e3;backdrop-filter:none;background:#fff;break-inside:avoid}
+  .hero{box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pill,.bar i,.av{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

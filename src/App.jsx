@@ -11,6 +11,7 @@ import Fund from './screens/Fund';
 import Rent from './screens/Rent';
 import Members from './screens/Members';
 import Docs from './screens/Docs';
+import Summary from './screens/Summary';
 import { isoDate, monthStart } from './lib/money';
 
 // Rent amount in force for the month containing date d (changes apply from their month onward)
@@ -98,7 +99,8 @@ export default function App() {
   else if (route === '/rent') Screen = Rent;
   else if (route === '/members') Screen = Members;
   else if (route === '/docs') Screen = Docs;
-  const base = '/' + (route.split('/')[1] || '');
+  else if (route.startsWith('/summary')) Screen = Summary;
+  const base = '/' + ((route.split('/')[1] || '').split('?')[0]);
 
   return (
     <Ctx.Provider value={ctx}>

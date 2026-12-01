@@ -1,5 +1,9 @@
 // Line icons (24x24, stroke). Use <Icon n="home" />
 const P = {
+"share": "<circle cx=\"18\" cy=\"5.5\" r=\"2.5\"/><circle cx=\"6\" cy=\"12\" r=\"2.5\"/><circle cx=\"18\" cy=\"18.5\" r=\"2.5\"/><path d=\"m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1\"/>",
+"download": "<path d=\"M12 4v11M7 10.5l5 5 5-5M5 20h14\"/>",
+"print": "<path d=\"M7 9V3.5h10V9\"/><rect x=\"3.5\" y=\"9\" width=\"17\" height=\"8\" rx=\"2\"/><path d=\"M7 14h10v6.5H7z\"/>",
+"chart": "<path d=\"M4 20V10M10 20V4M16 20v-7M21 20H3\"/>",
 "home": "<path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z\"/>",
 "users": "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5\"/><path d=\"M15.5 4.8a3 3 0 0 1 0 6\"/><path d=\"M17.5 14.6c2.3.5 3.6 2.3 4 5.4\"/>",
 "key": "<circle cx=\"7.5\" cy=\"15.5\" r=\"4.5\"/><path d=\"M10.7 12.3 20 3\"/><path d=\"m16 7 3 3\"/><path d=\"m13.5 9.5 2 2\"/>",
