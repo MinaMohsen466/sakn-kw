@@ -91,3 +91,11 @@
   .o-acts .o-btn{flex:1}
 }
 @media (min-width:1200px){.o-app{max-width:1160px}}
+.o-house-b{display:flex;flex-direction:column;gap:10px;padding:0 16px 16px}
+.o-house-b .o-mems{margin:0}
+.o-hstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.o-hstats>div{background:rgba(14,59,46,.05);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.o-hstats b{font-size:18px;font-weight:800;direction:ltr;text-align:right}
+.o-hstats span{font-size:12px;color:var(--muted)}
+.o-hstats .o-hstats-w b{font-size:14px;direction:rtl}
+.o-group.o-banned{background:rgba(252,229,230,.6)}

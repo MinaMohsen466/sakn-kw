@@ -19,6 +19,7 @@ const call = async (body) => {
 };
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('ar-KW', { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
 const fmtT = (d) => (d ? new Date(d).toLocaleString('ar-KW', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'ما دخل');
+const kwd = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const ROLE = { admin: 'مدير', member: 'عضو' };
 const ERR = {
   forbidden: 'هالحساب ما عنده صلاحية المالك',
@@ -208,34 +209,54 @@ function Dashboard({ session }) {
           <input className="o-search" placeholder="بحث بالاسم أو الرقم أو السكن" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
 
-        {tab === 'houses' && <div className="o-list o-grid">
+        {tab === 'houses' && <div className="o-list">
           {!houses.length && <div className="o-card o-muted">ما في سكنات</div>}
-          {houses.map((h) => (
-            <div className="o-card" key={h.id}>
-              <div className="o-t">{h.name}</div>
-              <div className="o-muted">
-                أنشأه {h.creator ? <b>{h.creator.names[0] || '—'}</b> : 'حساب محذوف'}
-                {h.creator?.phone && <> · <Phone p={h.creator.phone} /></>} · {fmt(h.created_at)}
-              </div>
-              <div className="o-mems">
-                {h.members.map((m) => (
-                  <div key={m.user_id} className={'o-mem' + (!m.active && !m.pending ? ' o-dim' : '')}>
-                    <span className="o-mem-n">{m.display_name}{m.banned && <span className="o-pill o-pill-red">محظور</span>}</span>
-                    <Phone p={m.phone} />
-                    <span className="o-mem-r">
-                      {m.user_id === h.created_by ? <span className="o-pill o-pill-lime">أدمن</span> : <span className="o-pill">{ROLE[m.role] || m.role}</span>}
-                      {m.pending && <span className="o-pill o-pill-amber">ينتظر</span>}
-                      {!m.active && !m.pending && <span className="o-pill">طلع</span>}
-                    </span>
+          {houses.map((h) => {
+            const isOpen = open['h:' + h.id] ?? false;
+            const st = d.stats?.[h.id];
+            const allBanned = h.members.length && h.members.every((m) => m.banned || m.user_id === session.user.id);
+            return (
+              <div className={'o-card o-group' + (allBanned ? ' o-banned' : '')} key={h.id}>
+                <button className="o-group-h" onClick={() => setOpen({ ...open, ['h:' + h.id]: !isOpen })}>
+                  <span className="o-grow">
+                    <span className="o-t">{h.name}{allBanned ? <span className="o-pill o-pill-red">محظور</span> : null}</span>
+                    <span className="o-muted">{h.members.filter((m) => m.active).length} عضو · {h.creator?.names[0] || 'حساب محذوف'}</span>
+                  </span>
+                  <span className={'o-chev' + (isOpen ? ' on' : '')}>‹</span>
+                </button>
+                {isOpen && <div className="o-group-b o-house-b">
+                  <div className="o-muted">
+                    أنشأه {h.creator ? <b>{h.creator.names[0] || '—'}</b> : 'حساب محذوف'}
+                    {h.creator?.phone && <> · <Phone p={h.creator.phone} /></>} · {fmt(h.created_at)}
                   </div>
-                ))}
+                  {st && <div className="o-hstats">
+                    <div><b>{st.expenses}</b><span>مصروف</span></div>
+                    <div><b>{kwd(st.total)}</b><span>د.ك مجموع المصاريف</span></div>
+                    <div><b>{st.messages}</b><span>رسالة</span></div>
+                    <div><b>{st.rent}</b><span>دفعة إيجار</span></div>
+                    <div className="o-hstats-w"><b>{st.last ? fmtT(st.last) : '—'}</b><span>آخر نشاط</span></div>
+                  </div>}
+                  <div className="o-mems">
+                    {h.members.map((m) => (
+                      <div key={m.user_id} className={'o-mem' + (!m.active && !m.pending ? ' o-dim' : '')}>
+                        <span className="o-mem-n">{m.display_name}{m.banned && <span className="o-pill o-pill-red">محظور</span>}</span>
+                        <Phone p={m.phone} />
+                        <span className="o-mem-r">
+                          {m.user_id === h.created_by ? <span className="o-pill o-pill-lime">أدمن</span> : <span className="o-pill">{ROLE[m.role] || m.role}</span>}
+                          {m.pending && <span className="o-pill o-pill-amber">ينتظر</span>}
+                          {!m.active && !m.pending && <span className="o-pill">طلع</span>}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="o-acts o-acts-end">
+                    <button className="o-btn o-warn o-sm" disabled={!!busy} onClick={() => banHouse(h)}>{busy === 'bh' + h.id ? '...' : allBanned ? 'فك حظر السكن' : 'حظر السكن'}</button>
+                    <button className="o-btn o-danger o-sm" disabled={!!busy} onClick={() => delHouse(h)}>حذف السكن</button>
+                  </div>
+                </div>}
               </div>
-              <div className="o-acts o-acts-end">
-                <button className="o-btn o-warn o-sm" disabled={!!busy} onClick={() => banHouse(h)}>{busy === 'bh' + h.id ? '...' : h.members.length && h.members.every((m) => m.banned || m.user_id === session.user.id) ? 'فك حظر السكن' : 'حظر السكن'}</button>
-                <button className="o-btn o-danger o-sm" disabled={!!busy} onClick={() => delHouse(h)}>حذف السكن</button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>}
 
         {tab === 'users' && <div className="o-list">

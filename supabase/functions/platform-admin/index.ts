@@ -67,7 +67,25 @@ Deno.serve(async (req) => {
         admin.from("houses").select("id, name, created_by, created_at, invite_code").order("created_at", { ascending: false }),
         admin.from("members").select("house_id, user_id, display_name, phone, role, active, pending, joined_at, room").order("joined_at"),
       ]);
+      // per-house summary: expenses (count, total), chat messages, rent payments, last activity
+      const stats: Record<string, any> = {};
+      await Promise.all((houses || []).map(async (h: any) => {
+        const [ex, chat, rent, lastEx, lastMsg] = await Promise.all([
+          admin.from("expenses").select("amount").eq("house_id", h.id).limit(10000),
+          admin.from("chat_messages").select("id", { count: "exact", head: true }).eq("house_id", h.id),
+          admin.from("rent_payments").select("id", { count: "exact", head: true }).eq("house_id", h.id),
+          admin.from("expenses").select("created_at").eq("house_id", h.id).order("created_at", { ascending: false }).limit(1),
+          admin.from("chat_messages").select("created_at").eq("house_id", h.id).order("created_at", { ascending: false }).limit(1),
+        ]);
+        const last = [lastEx.data?.[0]?.created_at, lastMsg.data?.[0]?.created_at].filter(Boolean).sort().pop() || null;
+        stats[h.id] = {
+          expenses: ex.data?.length || 0,
+          total: (ex.data || []).reduce((a: number, r: any) => a + Number(r.amount || 0), 0),
+          messages: chat.count || 0, rent: rent.count || 0, last,
+        };
+      }));
       return json({
+        stats,
         houses: houses || [],
         members: members || [],
         users: users.filter((u) => u.id !== user.id).map((u) => ({
