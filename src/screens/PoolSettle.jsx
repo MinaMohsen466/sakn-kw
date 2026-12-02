@@ -36,7 +36,7 @@ export default function PoolSettle() {
     reload();
   }
   async function decide(x, ok) {
-    if (!ok && !await ask(`رفض دفعة ${nameOf(x.user_id)} (${fmt(x.amount)})؟`, { danger: true, ok: 'رفض' })) return;
+    if (!ok && !await ask(x.to_user ? `ما وصلك ${fmt(x.amount)} من ${nameOf(x.user_id)}؟` : `رفض دفعة ${nameOf(x.user_id)} (${fmt(x.amount)})؟`, { danger: true, ok: x.to_user ? 'ما وصلني' : 'رفض' })) return;
     const { error } = await supabase.from('period_payments').update({ status: ok ? 'confirmed' : 'rejected' }).eq('id', x.id);
     if (error) notify(error.message); else notifyPeriodPay(x.id);
     reload();
@@ -68,10 +68,10 @@ export default function PoolSettle() {
                   <div className="grow">
                     <div className="s">{meRow.bal < 0 ? 'عليك' : 'لك'}</div>
                     <div className="big">{fmt(Math.abs(meRow.left) / 1000)}</div>
-                    {meRow.waiting > 0 && <div className="s">{fmt(meRow.waiting / 1000)} بانتظار تأكيد المدير</div>}
+                    {meRow.waiting > 0 && <div className="s">{fmt(meRow.waiting / 1000)} بانتظار التأكيد</div>}
                   </div>
-                  {meRow.bal < 0 && -meRow.left - meRow.waiting >= 1 && <button className="btn l sm" onClick={() => setSheet({ p, max: -meRow.left - meRow.waiting, kind: 'pay' })}><Icon n="check" />دفعت</button>}
-                  {meRow.bal > 0 && <button className="btn l sm" onClick={() => setSheet({ p, max: meRow.left, kind: 'receive' })}><Icon n="check" />استلمت حقي</button>}
+                  {meRow.bal < 0 && -meRow.left - meRow.waiting >= 1 && <button className="btn l sm" onClick={() => setSheet({ p, max: -meRow.left - meRow.waiting, kind: 'pay', rows: p.rows })}><Icon n="check" />دفعت</button>}
+                  {meRow.bal > 0 && meRow.left - meRow.waiting >= 1 && <button className="btn l sm" onClick={() => setSheet({ p, max: meRow.left - meRow.waiting, kind: 'receive' })}><Icon n="check" />استلمت حقي</button>}
                 </div>
               )}
 
@@ -83,7 +83,7 @@ export default function PoolSettle() {
                       <Avatar m={memberOf(r.u)} />
                       <div className="grow"><div className="s">{r.bal < 0 ? 'عليه' : 'له'} {fmt(Math.abs(r.bal) / 1000, { cur: false })}</div></div>
                       {ok ? <span className="pill pg">{r.bal < 0 ? 'دفع ✓' : 'استلم ✓'}</span>
-                        : r.waiting > 0 && -r.left - r.waiting < 1 ? <span className="pill pa">بانتظار التأكيد</span>
+                        : r.waiting > 0 && Math.abs(r.left) - r.waiting < 1 ? <span className="pill pa">بانتظار التأكيد</span>
                         : <span className={'pill ' + (r.bal < 0 ? 'pr' : 'pn')} dir="rtl">{r.bal < 0 ? 'باقي ' : 'باقي له '}{fmt(Math.abs(r.left) / 1000, { cur: false })}</span>}
                     </div>
                   );
@@ -95,16 +95,16 @@ export default function PoolSettle() {
                 {p.pending.map((x) => (
                   <div className="card" key={x.id}>
                     <div className="row">
-                      <div className="row" style={{ gap: 8 }}><Avatar m={memberOf(x.user_id)} size="sm" /><span className="s">{shortDate(x.created_at)}</span></div>
+                      <div className="row" style={{ gap: 6 }}><Avatar m={memberOf(x.user_id)} size="sm" />{x.to_user && <><span className="s">←</span><Avatar m={memberOf(x.to_user)} size="sm" /></>}<span className="s">{shortDate(x.created_at)}</span></div>
                       <b dir="ltr">{fmt(x.amount)}</b>
                     </div>
                     <div className="row" style={{ marginTop: 8, justifyContent: 'flex-start', gap: 6 }}>
                       {x.receipt_path ? <button className="pill pl" onClick={() => openReceipt(x.receipt_path)}><Icon n="receipt" />الإيصال</button> : <span className="pill pn">{x.method === 'cash' ? 'كاش' : 'بدون إيصال'}</span>}
                       {x.note && <span className="s">"{x.note}"</span>}
                     </div>
-                    {isAdmin && (x.user_id !== me.user_id || !otherMgr)
-                      ? <div className="row" style={{ marginTop: 10, gap: 6, justifyContent: 'flex-end' }}><button className="btn sm l" onClick={() => decide(x, true)}><Icon n="check" />تأكيد</button><button className="btn sm o" style={{ color: 'var(--red)' }} onClick={() => decide(x, false)}>رفض</button></div>
-                      : <div className="row" style={{ marginTop: 10 }}><span className="pill pa">بانتظار تأكيد المدير</span>{x.user_id === me.user_id && <button className="s" onClick={() => cancel(x)}>إلغاء</button>}</div>}
+                    {(x.to_user ? x.to_user === me.user_id : isAdmin && (x.user_id !== me.user_id || !otherMgr))
+                      ? <div className="row" style={{ marginTop: 10, gap: 6, justifyContent: 'flex-end' }}><button className="btn sm l" onClick={() => decide(x, true)}><Icon n="check" />{x.to_user ? 'استلمت' : 'تأكيد'}</button><button className="btn sm o" style={{ color: 'var(--red)' }} onClick={() => decide(x, false)}>{x.to_user ? 'ما وصلني' : 'رفض'}</button></div>
+                      : <div className="row" style={{ marginTop: 10 }}><span className="pill pa">بانتظار تأكيد {x.to_user ? nameOf(x.to_user) : 'المدير'}</span>{x.user_id === me.user_id && <button className="s" onClick={() => cancel(x)}>إلغاء</button>}</div>}
                   </div>
                 ))}
               </>}
@@ -150,9 +150,14 @@ export default function PoolSettle() {
   );
 }
 
-function PoolPaySheet({ p, max, kind, onClose, onDone }) {
-  const { house } = useHouse();
-  const [amount, setAmount] = useState((max / 1000).toFixed(3));
+function PoolPaySheet({ p, max: myMax, kind, rows = [], onClose, onDone }) {
+  const { house, me, memberOf, nameOf } = useHouse();
+  const [to, setTo] = useState(null); // null = to the house, a manager confirms
+  // people still owed at least what I owe
+  const owed = rows.filter((r) => r.bal > 0 && r.u !== me.user_id).map((r) => ({ u: r.u, room: r.bal - r.done - r.waiting })).filter((r) => r.room >= myMax); // only people who can take my whole amount
+  const max = to ? Math.min(myMax, owed.find((r) => r.u === to)?.room || 0) : myMax;
+  const [amount, setAmount] = useState((myMax / 1000).toFixed(3));
+  const pick = (u) => { setTo(u); const m = u ? Math.min(myMax, owed.find((r) => r.u === u)?.room || 0) : myMax; if (toFils(amount) > m) setAmount((m / 1000).toFixed(3)); };
   const [method, setMethod] = useState('transfer');
   const [file, setFile] = useState(null);
   const [note, setNote] = useState('');
@@ -169,7 +174,7 @@ function PoolPaySheet({ p, max, kind, onClose, onDone }) {
     setBusy(true);
     try {
       const receipt_path = file ? await uploadReceipt(house.id, 'settle', file) : null;
-      const { data: row, error } = await supabase.from('period_payments').insert({ period_id: p.id, house_id: house.id, kind, amount: f / 1000, method: pay ? method : 'cash', receipt_path, note: note.trim() || null }).select('id').single();
+      const { data: row, error } = await supabase.from('period_payments').insert({ period_id: p.id, house_id: house.id, kind, to_user: pay ? to : null, amount: f / 1000, method: pay ? method : 'cash', receipt_path, note: note.trim() || null }).select('id').single();
       if (error) throw error;
       if (pay) notifyPeriodPay(row.id);
       onDone();
@@ -181,8 +186,15 @@ function PoolPaySheet({ p, max, kind, onClose, onDone }) {
       <div className="card" style={{ textAlign: 'center', padding: 14 }}>
         <div className="lbl">المبلغ</div>
         <AmountInput value={amount} onChange={setAmount} />
-        <span className="pill pl">{pay ? 'عليك' : 'لك'} {fmt(max / 1000)}</span>
+        <span className="pill pl">{to ? `حق ${nameOf(to)}` : pay ? 'عليك' : 'لك'} {fmt(max / 1000)}</span>
       </div>
+      {pay && owed.length > 0 && <div>
+        <span className="lbl">دفعت لمين؟</span>
+        <div className="chips">
+          <button className={'chip' + (!to ? ' on' : '')} onClick={() => pick(null)}><Icon n="home" />للسكن</button>
+          {owed.map((r) => <button key={r.u} className={'chip av' + (to === r.u ? ' on' : '')} onClick={() => pick(r.u)}>{memberOf(r.u)?.display_name || '—'} · {fmt(r.room / 1000, { cur: false })}</button>)}
+        </div>
+      </div>}
       {pay && <>
         <div className="seg">
           <button className={method === 'transfer' ? 'on' : ''} onClick={() => setMethod('transfer')}>تحويل بنكي</button>
@@ -191,7 +203,7 @@ function PoolPaySheet({ p, max, kind, onClose, onDone }) {
         {method === 'transfer' && <FilePick file={file} onChange={setFile} label="صورة إيصال التحويل" hint={needProof ? 'مطلوب · لقطة شاشة من تطبيق البنك' : 'اختياري'} />}
       </>}
       <input className="inp" placeholder="ملاحظة (اختياري)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
-      <div className="banner info"><Icon n={pay ? 'bell' : 'check'} />{pay ? 'بتوصل للمدراء يأكدون الدفعة، وتنحسب بعد التأكيد' : 'يعني وصلك حقك كامل أو جزء منه'}</div>
+      <div className="banner info"><Icon n={pay ? 'bell' : 'check'} />{!pay ? 'يعني وصلك حقك كامل أو جزء منه' : to ? `بيوصل إلى ${nameOf(to)} يأكد إنه استلم، وينخصم من حقه` : 'بتوصل للمدراء يأكدون الدفعة، وتنحسب بعد التأكيد'}</div>
       {err && <div className="err">{err}</div>}
       <button className="btn l" disabled={busy} onClick={save}>{busy ? 'جاري الحفظ...' : <><Icon n="check" />{pay ? 'إرسال للتأكيد' : 'تأكيد'}</>}</button>
     </Sheet>

@@ -62,9 +62,10 @@ export function periodState(p, pays) {
   const mine = pays.filter((x) => x.period_id === p.id);
   const rows = Object.entries(p.balances || {}).map(([u, v]) => {
     const bal = toFils(v);
-    const ps = mine.filter((x) => x.user_id === u);
-    const done = ps.filter((x) => x.status === 'confirmed').reduce((a, x) => a + toFils(x.amount), 0);
-    const waiting = ps.filter((x) => x.status === 'pending').reduce((a, x) => a + toFils(x.amount), 0);
+    // a member's own records, plus payments others made straight to them
+    const ps = mine.filter((x) => x.user_id === u || (x.kind === 'pay' && x.to_user === u));
+    const sum = (st) => ps.filter((x) => x.status === st).reduce((a, x) => a + toFils(x.amount), 0);
+    const done = sum('confirmed'), waiting = sum('pending');
     const left = bal < 0 ? bal + done : bal - done; // owes: negative until paid; owed: positive until received
     return { u, bal, done, waiting, left, pays: ps };
   }).sort((a, b) => b.bal - a.bal);
