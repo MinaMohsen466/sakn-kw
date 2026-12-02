@@ -111,7 +111,8 @@ export function PetBuddy() {
   // looks back at you halfway, then turns around and hops to the bottom
   const climbRef = useRef();
   const [cpose, setCpose] = useState('loaf'); // loaf | b0 | b1 | look | sit
-  const [cfx, setCfx] = useState(''); // lookdown | oops
+  const [cfx, setCfx] = useState(''); // lookdown | oops | fixing
+  const [lifted, setLifted] = useState(false);
   useEffect(() => {
     if (!climb || !climbRef.current) return;
     const { x0, ledge, y2, s0, LW, h } = climb;
@@ -127,6 +128,9 @@ export function PetBuddy() {
     pose(1000, 'b0', ''); k(1001, x0, yb(ledge) - 6, { s: s0, sx: .08 }); k(1150, x0, yb(ledge), { s: s0 });
     const dist = (y2 - hb * 0.95) - yb(ledge), n = Math.max(3, Math.ceil(dist / 62)), d = dist / n;
     let y = yb(ledge); t = 1250;
+    // dressed up: fixes the agal first, then hitches up the dishdasha
+    if (climb.ghutra) { pose(t, 'fix', 'fixing'); k(t, x0, y, { s: s0 }); k(t + 500, x0, y, { s: s0, r: -3 }); k(t + 1000, x0, y, { s: s0 }); t += 1100; }
+    if (climb.dish) { pose(t, 'lift', ''); k(t, x0, y, { s: s0 }); k(t + 250, x0, y - 4, { s: s0, sy: 1.03 }); k(t + 500, x0, y, { s: s0 }); ps.push([t + 600, 'lifted']); t += 900; }
     for (let i = 1; i <= n; i++) {
       pose(t, i % 2 ? 'b1' : 'b0', '');
       k(t, x0, y, { s: s0, r: 0 });
@@ -149,7 +153,7 @@ export function PetBuddy() {
     const T = t + 700;
     const frames = f.map(({ t: ft, x, y: fy, o }) => ({ offset: ft / T, transform: `translate(${x}px,${fy}px) translate(-50%,-100%) rotate(${o.r || 0}deg) scale(${(o.s || 1) * (o.sx || 1)},${(o.s || 1) * (o.sy || 1)})`, easing: o.e || 'ease-in-out' }));
     const an = climbRef.current.animate(frames, { duration: T, fill: 'forwards' });
-    const ts = ps.map(([pt, v, fx]) => setTimeout(() => { setCpose(v); setCfx(fx); }, pt));
+    const ts = ps.map(([pt, v, fx]) => setTimeout(() => { if (v === 'lifted') { setLifted(true); return; } setCpose(v); setCfx(fx); }, pt));
     ts.push(setTimeout(() => setCfx(''), 1000));
     ts.push(setTimeout(climb.done, T));
     return () => { an.cancel(); ts.forEach(clearTimeout); };
@@ -223,8 +227,9 @@ export function PetBuddy() {
     const fx = Math.max(8, Math.min(W - LW - 8, Math.round(perchAt.left + PW / 2 - off - LW / 2)));
     const x0 = off + fx + LW / 2;
     localStorage.removeItem(perchKey);
-    setCpose('loaf'); setCfx('');
-    setClimb({ x0, ledge: perchAt.top, y2: window.innerHeight - 56 - sab, s0, LW, h: LW * 240 / 200, done: () => {
+    setCpose('loaf'); setCfx(''); setLifted(false);
+    const wear = pet.wear || [];
+    setClimb({ ghutra: wear.includes('ghutra'), dish: wear.includes('dishdasha'), x0, ledge: perchAt.top, y2: window.innerHeight - 56 - sab, s0, LW, h: LW * 240 / 200, done: () => {
       setX(fx);
       landRef.current = true; setLanded(true);
       spotRef.current = 'peek'; setSpot('peek'); setLeaving(false);
@@ -235,9 +240,9 @@ export function PetBuddy() {
 
   if (climb) return (
     <div ref={climbRef} className={'pet-climb ' + cfx}>
-      {ghost || cpose === 'sit' || cpose === 'loaf'
-        ? <Cat pet={pet} w={LW} pose={ghost ? 'sit' : cpose} tail={cpose === 'loaf' ? 'down' : undefined} happy={cpose === 'sit'} />
-        : <CatBack pet={pet} w={LW} step={cpose === 'b1' ? 1 : 0} look={cpose === 'look'} />}
+      {cpose === 'sit' || cpose === 'loaf'
+        ? <Cat pet={pet} w={ghost ? LW * 0.9 : LW} pose={ghost ? 'sit' : cpose} tail={cpose === 'loaf' ? 'down' : undefined} happy={cpose === 'sit'} />
+        : <CatBack pet={pet} w={LW} step={cpose === 'b1' ? 1 : 0} look={cpose === 'look'} act={cpose === 'fix' || cpose === 'lift' ? cpose : undefined} lifted={lifted && cpose !== 'lift'} />}
       {cfx === 'oops' && <span className="pet-oops"><CatFace pet={pet} expr="oops" size={30} /></span>}
     </div>
   );

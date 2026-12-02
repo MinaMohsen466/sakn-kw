@@ -498,3 +498,6 @@ html,body{overscroll-behavior-y:contain}
 .pet-fight .pf-s{position:absolute;font-style:normal;color:#F2A65A;font-size:22px;animation:petstar .5s linear infinite}
 .pet-fight .s1{left:-6px;top:10px}.pet-fight .s2{right:-4px;top:30px;animation-delay:.2s}.pet-fight .s3{left:50%;top:-14px;animation-delay:.35s}
 @keyframes petstar{0%{transform:scale(.4) rotate(0);opacity:0}50%{opacity:1}100%{transform:scale(1.2) rotate(90deg);opacity:0}}
+.pet-climb .agal{transform-box:fill-box;transform-origin:50% 50%}
+.pet-climb.fixing .agal{animation:petagal 1s ease-in-out both}
+@keyframes petagal{0%{transform:rotate(-14deg) translateY(4px)}35%{transform:rotate(-14deg) translateY(4px)}60%{transform:rotate(6deg) translateY(-2px)}80%{transform:rotate(-2deg)}100%{transform:none}}

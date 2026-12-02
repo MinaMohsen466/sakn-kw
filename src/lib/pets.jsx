@@ -60,8 +60,9 @@ export function Cat({ pet, w = 90, pose = 'sit', wave, happy, closed, mirror, ta
 }
 
 // seen from behind, climbing down
-export function CatBack({ pet, w = 90, step = 0, look }) {
-  return <span className="catart" style={{ display: 'inline-flex', lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: cuteBack(pet?.color || 'orange', { w, step, look, wear: pet?.wear || [] }) }} />;
+export function CatBack({ pet, w = 90, step = 0, look, act, lifted }) {
+  const key = pet?.style === 'ghost' ? 'ghost' : pet?.color || 'orange';
+  return <span className="catart" style={{ display: 'inline-flex', lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: cuteBack(key, { w, step, look, act, lifted, wear: pet?.wear || [] }) }} />;
 }
 
 // pets of a house (with live updates)

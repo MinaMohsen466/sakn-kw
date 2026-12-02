@@ -173,17 +173,26 @@ export function ghostCat(o = {}) {
 }
 
 // Cute cat seen from behind, climbing down like a person: cuteBack(key, {w, step:0|1, look, wear})
+const GHOST_BACK = { fur: '#FFFFFF', fur2: '#FFFFFF', stripe: '#BDBDBD', belly: '#FFFFFF', eye: '#2A2A2A', eye2: '#111', line: '#1B1B1B', ear: '#F4C7CF' };
 export function cuteBack(key, o = {}) {
-  const c = CUTE[key], L = c.line, sw = 2.4, W = o.wear || [];
-  const tabby = key !== 'calico' && key !== 'black';
+  const ghost = key === 'ghost';
+  const c = ghost ? GHOST_BACK : CUTE[key], L = c.line, sw = ghost ? 2.2 : 2.4, W = o.wear || [];
+  const tabby = !ghost && key !== 'calico' && key !== 'black';
+  const act = o.act || '', hemY = o.lifted || act === 'lift' ? 284 : 322;
   const m = (x) => (o.step ? 200 - x : x);
   const limb = (pts, w) => { const d = 'M' + pts.map(([x, y]) => `${m(x)} ${y}`).join(' L'); return `<path d="${d}" stroke="${L}" stroke-width="${w + 5}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c.fur}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`; };
   const paw = (x, y) => `<ellipse cx="${m(x)}" cy="${y}" rx="18" ry="14" fill="${c.fur2}" stroke="${L}" stroke-width="${sw}"/><path d="M${m(x) - 6} ${y - 9} v6 M${m(x)} ${y - 11} v6 M${m(x) + 6} ${y - 9} v6" stroke="${L}" stroke-width="1.6" stroke-linecap="round"/>`;
   const sole = (x, y) => `<ellipse cx="${m(x)}" cy="${y}" rx="14" ry="12" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/><ellipse cx="${m(x)}" cy="${y + 3}" rx="6" ry="4.5" fill="#F4A3B1"/><circle cx="${m(x) - 7}" cy="${y - 5}" r="2.6" fill="#F4A3B1"/><circle cx="${m(x)}" cy="${y - 8}" r="2.6" fill="#F4A3B1"/><circle cx="${m(x) + 7}" cy="${y - 5}" r="2.6" fill="#F4A3B1"/>`;
   const hoodie = W.includes('hoodie'), dish = W.includes('dishdasha');
   const cloth = hoodie ? '#1B6B52' : dish ? '#FFFFFF' : null;
-  const arms = limb([[66, 190], [52, 120], [46, 44]], 28) + limb([[134, 190], [150, 140], [154, 82]], 28);
-  const armsWear = cloth ? limb([[66, 190], [56, 140]], 26).replaceAll(c.fur, cloth) + limb([[134, 190], [146, 150]], 26).replaceAll(c.fur, cloth) : '';
+  // right arm: grips the wall, fixes the agal, or holds the dishdasha up
+  const R = act === 'fix' ? [[134, 190], [172, 150], [146, 100]] : act === 'lift' ? [[134, 190], [156, 240], [140, 280]] : [[134, 190], [150, 140], [154, 82]];
+  const Rp = R[2];
+  const arms = limb([[66, 190], [52, 120], [46, 44]], 28) + limb(R, 28);
+  const armsWear = cloth ? limb([[66, 190], [56, 140]], 26).replaceAll(c.fur, cloth) + limb([R[0], [(R[0][0] + R[1][0]) / 2 + 4, (R[0][1] + R[1][1]) / 2]], 26).replaceAll(c.fur, cloth) : '';
+  const robe = dish ? `<path d="M56 228 C52 262 50 ${hemY - 30} 46 ${hemY} ${act === 'lift' ? `L120 ${hemY} C126 ${hemY - 6} 134 ${hemY - 2} 140 ${hemY + 2}` : ''} L154 ${hemY} C150 ${hemY - 30} 148 262 144 228Z" fill="#FFFFFF" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M60 ${hemY - 6} q40 6 86 0" stroke="#D5D9DE" stroke-width="2" fill="none"/>${o.lifted || act === 'lift' ? `<path d="M80 250 q6 16 2 30 M110 252 q-4 14 0 28 M128 246 q8 18 8 34" stroke="#D5D9DE" stroke-width="1.8" fill="none"/>` : `<path d="M100 236 v${hemY - 246}" stroke="#E2E5E9" stroke-width="1.6"/>`}` : '';
+  const shorts = ghost && W.includes('shorts') ? `<path d="M58 246 C70 268 130 268 142 246 L146 274 L104 278 L100 266 L96 278 L54 274Z" fill="#F4F4F2" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>` : '';
   const legs = limb([[80, 258], [76, 296], [78, 326]], 26) + limb([[120, 258], [146, 282], [130, 300]], 26);
   const tail = `<path d="M100 262 C96 290 112 304 104 326 C100 336 112 340 116 330 C124 306 108 290 112 262Z" fill="${c.fur}" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>${tabby ? `<path d="M100 290 l12 -2 M104 310 l12 0" stroke="${c.stripe}" stroke-width="3.5" stroke-linecap="round"/>` : ''}`;
   const torso = `<path d="M100 164 C140 164 150 202 146 236 C142 262 124 272 100 272 C76 272 58 262 54 236 C50 202 60 164 100 164Z" fill="${cloth || c.fur}" stroke="${L}" stroke-width="${sw}"/>`
@@ -194,9 +203,11 @@ export function cuteBack(key, o = {}) {
     <path d="M156 106 L160 64 C160 58 154 56 150 60 L120 84 Z" fill="${key === 'calico' ? c.patch2 : c.fur}" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
     <path d="M100 76 C146 76 172 100 170 136 C168 168 138 182 100 182 C62 182 32 168 30 136 C28 100 54 76 100 76Z" fill="${c.fur}" stroke="${L}" stroke-width="${sw}"/>
     ${key === 'calico' ? `<path d="M58 92 C64 74 86 70 96 80 C92 94 76 104 60 106 Z" fill="${c.patch1}"/>` : ''}
+    ${ghost ? `<path d="M92 80 l4 -10 l2 8 l5 -12 l1 12 l5 -8" stroke="${L}" stroke-width="1.6" fill="#fff" stroke-linejoin="round"/><path d="M32 128 l-10 4 l8 4 l-8 6 l12 0 M168 128 l10 4 l-8 4 l8 6 l-12 0" stroke="${L}" stroke-width="1.6" fill="#fff" stroke-linejoin="round"/>` : ''}
     ${tabby ? `<path d="M100 82 v22 M84 86 q3 10 5 18 M116 86 q-3 10 -5 18 M38 128 q10 2 16 8 M162 128 q-10 2 -16 8" stroke="${c.stripe}" stroke-width="4.5" stroke-linecap="round" fill="none"/>` : ''}
     <path d="M36 150 L22 146 M38 158 L24 162 M164 150 L178 146 M162 158 L176 162" stroke="${L}" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>
-    ${o.look ? `<path d="M52 98 L48 72 L70 88 Z M150 96 L153 72 L132 88 Z" fill="${c.ear}"/>
+    ${o.look && ghost ? `<path d="M74 126 C80 122 90 122 98 126 M120 126 C128 122 136 122 142 126" stroke="${L}" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M76 128 C78 136 94 136 96 128Z M121 128 C122 136 138 136 140 128Z" fill="#222"/><path d="M106 142 h8 l-4 4z" fill="#E9A0A8" stroke="${L}" stroke-width="1"/><path d="M104 154 q6 -3 12 0" stroke="${L}" stroke-width="1.6" fill="none" stroke-linecap="round"/>` : ''}
+    ${o.look && !ghost ? `<path d="M52 98 L48 72 L70 88 Z M150 96 L153 72 L132 88 Z" fill="${c.ear}"/>
       <g class="cat-eyes"><ellipse cx="88" cy="132" rx="14" ry="16" fill="${L}"/><ellipse cx="134" cy="131" rx="12" ry="15" fill="${L}"/>
       <ellipse cx="88" cy="134" rx="11" ry="13" fill="${c.eye}"/><ellipse cx="134" cy="133" rx="9" ry="12" fill="${c.eye}"/>
       <ellipse cx="89" cy="135" rx="6.5" ry="9.5" fill="#14110F"/><ellipse cx="135" cy="134" rx="5.5" ry="9" fill="#14110F"/>
@@ -207,7 +218,10 @@ export function cuteBack(key, o = {}) {
       <path d="M103 159 q8 7 15 0" stroke="${L}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` : ''}
     ${W.includes('cap') ? `<path d="M46 106 C44 70 74 58 100 58 C126 58 156 70 154 106 Z" fill="#0E3B2E" stroke="${L}" stroke-width="${sw}"/><path d="M100 58 v48" stroke="#C6F36B" stroke-width="2"/>` : ''}
     ${W.includes('crown') ? `<path d="M68 80 L72 52 L86 68 L100 48 L114 68 L128 52 L132 80 Z" fill="#F6C945" stroke="#9A7310" stroke-width="2" stroke-linejoin="round"/>` : ''}
-    ${W.includes('ghutra') ? `<path d="M100 46 C152 46 180 86 174 132 C186 160 184 200 176 216 L24 216 C16 200 14 160 26 132 C20 86 48 46 100 46Z" fill="#FFFFFF" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/><ellipse cx="100" cy="90" rx="58" ry="12" fill="none" stroke="#1A1A1A" stroke-width="5"/>` : ''}`;
+    ${W.includes('ghutra') ? (o.look
+      ? `<path d="M100 46 C152 46 180 86 174 132 C184 156 182 184 176 200 L152 200 C156 180 156 160 150 144 C146 110 126 96 100 96 C74 96 54 110 50 144 C44 160 44 180 48 200 L24 200 C18 184 16 156 26 132 C20 86 48 46 100 46Z" fill="#FFFFFF" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>`
+      : `<path d="M100 48 C148 48 174 80 170 124 C178 150 180 178 174 200 L26 200 C20 178 22 150 30 124 C26 80 52 48 100 48Z" fill="#FFFFFF" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/><path d="M58 150 q42 14 84 0 M50 178 q50 14 100 0 M100 104 v90" stroke="#D5D9DE" stroke-width="1.8" fill="none"/>`)
+      + `<g class="agal"><ellipse cx="100" cy="90" rx="58" ry="12" fill="none" stroke="#1A1A1A" stroke-width="5"/><ellipse cx="100" cy="97" rx="58" ry="12" fill="none" stroke="#1A1A1A" stroke-width="4" opacity=".85"/></g>` : ''}`;
   const w = o.w || 100, h = Math.round(w * 340 / 200);
-  return `<svg class="${o.cls || ''}" width="${w}" height="${h}" viewBox="0 0 200 340" xmlns="http://www.w3.org/2000/svg">${tail}${legs}${sole(78, 326)}${sole(130, 300)}${arms}${torso}${armsWear}<g class="cat-head">${head}</g>${paw(46, 40)}${paw(154, 78)}</svg>`;
+  return `<svg class="${o.cls || ''}" width="${w}" height="${h}" viewBox="0 0 200 340" xmlns="http://www.w3.org/2000/svg">${tail}${legs}${sole(78, 326)}${sole(130, 300)}${robe}${arms}${torso}${shorts}${armsWear}<g class="cat-head">${head}</g>${paw(46, 40)}${paw(Rp[0], Rp[1] - 4)}</svg>`;
 }
