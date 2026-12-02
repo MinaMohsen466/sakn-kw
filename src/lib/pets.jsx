@@ -1,7 +1,7 @@
 // House cats: shared helpers, the <Cat> drawing, and loading pets for the current house.
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import { cuteCat, ghostCat } from './catart';
+import { cuteBack, cuteCat, ghostCat } from './catart';
 
 export const COLORS = [['orange', 'برتقالية', '#F7A957'], ['calico', 'كاليكو', '#F2A65A'], ['grey', 'رمادية', '#A9B1BB'], ['black', 'سوداء', '#3B3B44']];
 // clothes, one per slot
@@ -47,6 +47,11 @@ export function Cat({ pet, w = 90, pose = 'sit', wave, happy, closed, mirror, ta
     ? ghostCat({ w, wear: p.wear || [], hold: hold || (wave ? 'phone' : null), mirror, view: pose === 'peek' ? '30 0 140 130' : undefined })
     : cuteCat(p.color || 'orange', { w, pose, wave, happy, closed, mirror, tail, wear: p.wear || [] });
   return <span className={'catart ' + className} style={{ display: 'inline-flex', lineHeight: 0, ...style }} dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+// seen from behind, climbing down
+export function CatBack({ pet, w = 90, step = 0, look }) {
+  return <span className="catart" style={{ display: 'inline-flex', lineHeight: 0 }} dangerouslySetInnerHTML={{ __html: cuteBack(pet?.color || 'orange', { w, step, look, wear: pet?.wear || [] }) }} />;
 }
 
 // pets of a house (with live updates)

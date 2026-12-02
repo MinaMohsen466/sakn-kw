@@ -81,6 +81,8 @@ function q(table) {
   return api;
 }
 const AS = localStorage.getItem('asUser') === '2';
+if (localStorage.getItem('mockWamd')) db.members.find((m) => m.user_id === U1).wamd_phone = localStorage.getItem('mockWamd');
+if (localStorage.getItem('noRentPay')) db.rent_payments.length = 0;
 if (localStorage.getItem('unverified')) db.members.find((m) => m.user_id === U2).verified_at = null;
 const session = AS ? { user: { id: U2, email: '96550002222@phone.sakn-kw.app', user_metadata: {} } } : { user: { id: U1, email: '96550001111@phone.sakn-kw.app', user_metadata: {} } };
 export const SUPABASE_URL = 'mock';

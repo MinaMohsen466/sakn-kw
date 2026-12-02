@@ -163,3 +163,43 @@ export function ghostCat(o = {}) {
   const w = o.w || 120, h = Math.round(w * vh / vw);
   return `<svg class="${o.cls || ''}" style="${o.style || ''}" width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg"><g ${o.mirror ? 'transform="translate(200 0) scale(-1 1)"' : ''}>${body}<g class="cat-head">${head}</g></g></svg>`;
 }
+
+// Cute cat seen from behind, climbing down like a person: cuteBack(key, {w, step:0|1, look, wear})
+export function cuteBack(key, o = {}) {
+  const c = CUTE[key], L = c.line, sw = 2.4, W = o.wear || [];
+  const tabby = key !== 'calico' && key !== 'black';
+  const m = (x) => (o.step ? 200 - x : x);
+  const limb = (pts, w) => { const d = 'M' + pts.map(([x, y]) => `${m(x)} ${y}`).join(' L'); return `<path d="${d}" stroke="${L}" stroke-width="${w + 5}" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="${d}" stroke="${c.fur}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`; };
+  const paw = (x, y) => `<ellipse cx="${m(x)}" cy="${y}" rx="18" ry="14" fill="${c.fur2}" stroke="${L}" stroke-width="${sw}"/><path d="M${m(x) - 6} ${y - 9} v6 M${m(x)} ${y - 11} v6 M${m(x) + 6} ${y - 9} v6" stroke="${L}" stroke-width="1.6" stroke-linecap="round"/>`;
+  const sole = (x, y) => `<ellipse cx="${m(x)}" cy="${y}" rx="14" ry="12" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/><ellipse cx="${m(x)}" cy="${y + 3}" rx="6" ry="4.5" fill="#F4A3B1"/><circle cx="${m(x) - 7}" cy="${y - 5}" r="2.6" fill="#F4A3B1"/><circle cx="${m(x)}" cy="${y - 8}" r="2.6" fill="#F4A3B1"/><circle cx="${m(x) + 7}" cy="${y - 5}" r="2.6" fill="#F4A3B1"/>`;
+  const hoodie = W.includes('hoodie'), dish = W.includes('dishdasha');
+  const cloth = hoodie ? '#1B6B52' : dish ? '#FFFFFF' : null;
+  const arms = limb([[66, 190], [52, 120], [46, 44]], 28) + limb([[134, 190], [150, 140], [154, 82]], 28);
+  const armsWear = cloth ? limb([[66, 190], [56, 140]], 26).replaceAll(c.fur, cloth) + limb([[134, 190], [146, 150]], 26).replaceAll(c.fur, cloth) : '';
+  const legs = limb([[80, 258], [76, 296], [78, 326]], 26) + limb([[120, 258], [146, 282], [130, 300]], 26);
+  const tail = `<path d="M100 262 C96 290 112 304 104 326 C100 336 112 340 116 330 C124 306 108 290 112 262Z" fill="${c.fur}" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>${tabby ? `<path d="M100 290 l12 -2 M104 310 l12 0" stroke="${c.stripe}" stroke-width="3.5" stroke-linecap="round"/>` : ''}`;
+  const torso = `<path d="M100 164 C140 164 150 202 146 236 C142 262 124 272 100 272 C76 272 58 262 54 236 C50 202 60 164 100 164Z" fill="${cloth || c.fur}" stroke="${L}" stroke-width="${sw}"/>`
+    + (cloth ? '' : key === 'calico' ? `<path d="M64 196 C84 190 96 206 90 230 C76 232 62 222 64 196Z" fill="${c.patch1}"/><path d="M118 220 C132 214 144 224 142 244 C130 248 118 240 118 220Z" fill="${c.patch2}"/>` : tabby ? `<path d="M66 200 q34 14 68 0 M62 222 q38 14 76 0 M66 244 q34 12 68 0" stroke="${c.stripe}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M100 172 v84" stroke="${c.stripe}" stroke-width="5" stroke-linecap="round" opacity=".7"/>` : '')
+    + (hoodie ? `<path d="M64 176 C70 150 130 150 136 176 C126 204 74 204 64 176Z" fill="#145240" stroke="${L}" stroke-width="${sw}"/><text x="100" y="244" text-anchor="middle" font-family="Tajawal,sans-serif" font-weight="800" font-size="22" fill="#C6F36B">سكني</text>` : '');
+  const head = `
+    <path d="M44 106 L40 64 C40 58 46 56 50 60 L80 84 Z" fill="${c.fur}" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M156 106 L160 64 C160 58 154 56 150 60 L120 84 Z" fill="${key === 'calico' ? c.patch2 : c.fur}" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M100 76 C146 76 172 100 170 136 C168 168 138 182 100 182 C62 182 32 168 30 136 C28 100 54 76 100 76Z" fill="${c.fur}" stroke="${L}" stroke-width="${sw}"/>
+    ${key === 'calico' ? `<path d="M58 92 C64 74 86 70 96 80 C92 94 76 104 60 106 Z" fill="${c.patch1}"/>` : ''}
+    ${tabby ? `<path d="M100 82 v22 M84 86 q3 10 5 18 M116 86 q-3 10 -5 18 M38 128 q10 2 16 8 M162 128 q-10 2 -16 8" stroke="${c.stripe}" stroke-width="4.5" stroke-linecap="round" fill="none"/>` : ''}
+    <path d="M36 150 L22 146 M38 158 L24 162 M164 150 L178 146 M162 158 L176 162" stroke="${L}" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>
+    ${o.look ? `<path d="M52 98 L48 72 L70 88 Z M150 96 L153 72 L132 88 Z" fill="${c.ear}"/>
+      <g class="cat-eyes"><ellipse cx="88" cy="132" rx="14" ry="16" fill="${L}"/><ellipse cx="134" cy="131" rx="12" ry="15" fill="${L}"/>
+      <ellipse cx="88" cy="134" rx="11" ry="13" fill="${c.eye}"/><ellipse cx="134" cy="133" rx="9" ry="12" fill="${c.eye}"/>
+      <ellipse cx="89" cy="135" rx="6.5" ry="9.5" fill="#14110F"/><ellipse cx="135" cy="134" rx="5.5" ry="9" fill="#14110F"/>
+      <circle cx="93" cy="127" r="5" fill="#fff"/><circle cx="138" cy="126" r="4.5" fill="#fff"/></g>
+      <ellipse cx="70" cy="152" rx="9" ry="5.5" fill="#FF8FA0" opacity=".45"/><ellipse cx="150" cy="150" rx="8" ry="5" fill="#FF8FA0" opacity=".45"/>
+      <path d="M106 147 C106 144 116 144 116 147 C116 150 112 152 111 152 C110 152 106 150 106 147Z" fill="#F07C8E" stroke="${L}" stroke-width="1.2"/>
+      <path d="M111 152 v3 M111 155 q-5 6 -10 2 M111 155 q5 6 10 2" stroke="${L}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M103 159 q8 7 15 0" stroke="${L}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` : ''}
+    ${W.includes('cap') ? `<path d="M46 106 C44 70 74 58 100 58 C126 58 156 70 154 106 Z" fill="#0E3B2E" stroke="${L}" stroke-width="${sw}"/><path d="M100 58 v48" stroke="#C6F36B" stroke-width="2"/>` : ''}
+    ${W.includes('crown') ? `<path d="M68 80 L72 52 L86 68 L100 48 L114 68 L128 52 L132 80 Z" fill="#F6C945" stroke="#9A7310" stroke-width="2" stroke-linejoin="round"/>` : ''}
+    ${W.includes('ghutra') ? `<path d="M100 46 C152 46 180 86 174 132 C186 160 184 200 176 216 L24 216 C16 200 14 160 26 132 C20 86 48 46 100 46Z" fill="#FFFFFF" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/><ellipse cx="100" cy="90" rx="58" ry="12" fill="none" stroke="#1A1A1A" stroke-width="5"/>` : ''}`;
+  const w = o.w || 100, h = Math.round(w * 340 / 200);
+  return `<svg class="${o.cls || ''}" width="${w}" height="${h}" viewBox="0 0 200 340" xmlns="http://www.w3.org/2000/svg">${tail}${legs}${sole(78, 326)}${sole(130, 300)}${arms}${torso}${armsWear}<g class="cat-head">${head}</g>${paw(46, 40)}${paw(154, 78)}</svg>`;
+}

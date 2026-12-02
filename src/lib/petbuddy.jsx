@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useHouse, go } from '../App';
 import { Icon } from './ui';
-import { Cat, myPet, stats, sleeping, usePets } from './pets';
+import { Cat, CatBack, myPet, stats, sleeping, usePets } from './pets';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -107,29 +107,51 @@ export function PetBuddy() {
     return () => { clearTimeout(t); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
   }, [perched]);
 
-  // climbing down: hop to a card below, slip, then jump to the bottom (real arcs, squash on landing)
+  // climbing down like a person: turns its back, hangs from the name, steps down hand over hand,
+  // looks back at you halfway, then turns around and hops to the bottom
   const climbRef = useRef();
-  const [cpose, setCpose] = useState('loaf');
+  const [cpose, setCpose] = useState('loaf'); // loaf | b0 | b1 | look | sit
   const [cfx, setCfx] = useState(''); // lookdown | oops
   useEffect(() => {
     if (!climb || !climbRef.current) return;
-    const { x0, y0, x1, y1, x2, y2, s0, h } = climb;
-    const T = 4300, f = [];
-    const k = (t, x, y, o = {}) => f.push({ offset: t / T, transform: `translate(${x}px,${y}px) translate(-50%,-100%) rotate(${o.r || 0}deg) scale(${(o.s || 1) * (o.sx || 1)},${(o.s || 1) * (o.sy || 1)})`, easing: o.e || 'ease-in-out' });
-    const sm = (s0 + 1) / 2;
-    k(0, x0, y0, { s: s0 }); k(800, x0, y0, { s: s0 }); k(950, x0, y0, { s: s0, sy: .9, sx: 1.06 });
-    k(1030, x0, y0, { s: s0, sy: .9, sx: 1.06, r: -3 }); k(1110, x0, y0, { s: s0, sy: .9, sx: 1.06, r: 3 }); k(1190, x0, y0, { s: s0, sy: .88, sx: 1.07, r: -2 }); k(1250, x0, y0, { s: s0, sy: .86, sx: 1.08 });
-    const jump = (t0, t1, ax, ay, bx, by, sa, sb, hop) => { for (let i = 1; i <= 8; i++) { const u = i / 8; k(t0 + (t1 - t0) * u, ax + (bx - ax) * u, ay + (by - ay) * u * u - 4 * hop * u * (1 - u), { s: sa + (sb - sa) * u, sy: 1.06 - .06 * u, sx: .96 + .04 * u, r: (bx > ax ? 6 : -6) * Math.sin(Math.PI * u), e: 'linear' }); } };
-    jump(1250, 1800, x0, y0, x1, y1, s0, sm, 28);
-    k(1880, x1, y1, { s: sm, sx: 1.18, sy: .8 }); k(1980, x1, y1, { s: sm, sx: .96, sy: 1.05 }); k(2080, x1, y1, { s: sm });
-    k(2180, x1 + 3, y1 + 5, { s: sm, r: 14, e: 'ease-out' }); k(2290, x1 - 2, y1 + 2, { s: sm, r: -10 }); k(2400, x1, y1, { s: sm, r: 5 }); k(2500, x1, y1, { s: sm });
-    k(2800, x1, y1, { s: sm }); k(2950, x1, y1, { s: sm, sy: .88, sx: 1.07 });
-    jump(2950, 3550, x1, y1, x2, y2, sm, 1, 20);
-    k(3630, x2, y2, { s: 1, sx: 1.2, sy: .78 }); k(3740, x2, y2, { s: 1, sx: .95, sy: 1.06 }); k(3860, x2, y2, { s: 1 });
-    k(T, x2, y2 + h * .52, { s: 1, e: 'ease-in' });
-    const an = climbRef.current.animate(f, { duration: T, fill: 'forwards' });
-    const ts = [setTimeout(() => setCfx('lookdown'), 350), setTimeout(() => setCfx(''), 1150), setTimeout(() => setCpose('sit'), 1250),
-      setTimeout(() => setCfx('oops'), 2120), setTimeout(() => setCfx('lookdown'), 2550), setTimeout(() => setCfx(''), 2950)];
+    const { x0, ledge, y2, s0, LW, h } = climb;
+    const f = [], ps = [];
+    const hb = LW * 340 / 200 * s0, hl = LW * 250 / 220 * s0;
+    const k = (t, x, y, o = {}) => f.push({ t, x, y, o });
+    const pose = (t, v, fx) => ps.push([t, v, fx]);
+    const yl = ledge + hl * 0.24; // loaf bottom
+    const yb = (grip) => grip + hb * 0.87; // back pose: paws at the grip line
+    let t = 0;
+    k(0, x0, yl, { s: s0 }); pose(350, 'loaf', 'lookdown');
+    k(900, x0, yl, { s: s0 }); k(1000, x0, yl, { s: s0, sx: .08 });
+    pose(1000, 'b0', ''); k(1001, x0, yb(ledge) - 6, { s: s0, sx: .08 }); k(1150, x0, yb(ledge), { s: s0 });
+    const dist = (y2 - hb * 0.95) - yb(ledge), n = Math.max(3, Math.ceil(dist / 62)), d = dist / n;
+    let y = yb(ledge); t = 1250;
+    for (let i = 1; i <= n; i++) {
+      pose(t, i % 2 ? 'b1' : 'b0', '');
+      k(t, x0, y, { s: s0, r: 0 });
+      k(t + 140, x0 + (i % 2 ? 2 : -2), y + d * 0.35, { s: s0, r: i % 2 ? 3 : -3 });
+      y += d;
+      k(t + 330, x0, y, { s: s0, r: 0, e: 'ease-out' });
+      t += 420;
+      if (i === Math.ceil(n / 2)) { pose(t, 'look', 'oops'); k(t + 200, x0, y + 3, { s: s0, r: 4 }); k(t + 1300, x0, y, { s: s0 }); t += 1450; }
+    }
+    // turn around and hop down
+    k(t, x0, y, { s: s0 }); k(t + 120, x0, y, { s: s0, sx: .08 });
+    pose(t + 120, 'sit', '');
+    const sitTop = y - hb * 0.87; // paws line ~ where the head will be
+    const ys = sitTop + LW * 240 / 200 * s0 * 0.96;
+    k(t + 121, x0, ys, { s: s0, sx: .08 }); k(t + 260, x0, ys, { s: s0, sy: .9, sx: 1.06 });
+    for (let i = 1; i <= 8; i++) { const u = i / 8; k(t + 260 + 420 * u, x0, ys + (y2 - ys) * u * u - 4 * 22 * u * (1 - u), { s: s0 + (1 - s0) * u, sy: 1.05, sx: .97, e: 'linear' }); }
+    t += 680;
+    k(t + 80, x0, y2, { s: 1, sx: 1.2, sy: .78 }); k(t + 190, x0, y2, { s: 1, sx: .95, sy: 1.06 }); k(t + 300, x0, y2, { s: 1 });
+    k(t + 700, x0, y2 + h * .52, { s: 1, e: 'ease-in' });
+    const T = t + 700;
+    const frames = f.map(({ t: ft, x, y: fy, o }) => ({ offset: ft / T, transform: `translate(${x}px,${fy}px) translate(-50%,-100%) rotate(${o.r || 0}deg) scale(${(o.s || 1) * (o.sx || 1)},${(o.s || 1) * (o.sy || 1)})`, easing: o.e || 'ease-in-out' }));
+    const an = climbRef.current.animate(frames, { duration: T, fill: 'forwards' });
+    const ts = ps.map(([pt, v, fx]) => setTimeout(() => { setCpose(v); setCfx(fx); }, pt));
+    ts.push(setTimeout(() => setCfx(''), 1000));
+    ts.push(setTimeout(climb.done, T));
     return () => { an.cancel(); ts.forEach(clearTimeout); };
   }, [climb]);
 
@@ -196,30 +218,24 @@ export function PetBuddy() {
     const W = Math.min(window.innerWidth, 480), off = (window.innerWidth - W) / 2;
     const sab = parseFloat(getComputedStyle(document.querySelector('.nav') || document.body).paddingBottom) || 0;
     const s0 = PW / LW;
-    const hLoaf = LW * 250 / 220 * s0;
-    const x0 = perchAt.left + PW / 2, y0 = perchAt.top + hLoaf * 0.24;
-    const H = window.innerHeight;
-    const card = [...document.querySelectorAll('.content > .card, .content > .hero')].map((c) => c.getBoundingClientRect()).find((r) => r.top > H * 0.3 && r.top < H * 0.62);
-    const y1 = card ? card.top + 2 : H * 0.48;
-    const x1 = off + W * 0.42;
-    const fx = Math.max(8, Math.min(W - LW - 8, Math.round(x1 - off - 60 - LW / 2)));
-    const x2 = off + fx + LW / 2, y2 = H - 56 - sab;
-    const h = LW * 240 / 200;
+    const fx = Math.max(8, Math.min(W - LW - 8, Math.round(perchAt.left + PW / 2 - off - LW / 2)));
+    const x0 = off + fx + LW / 2;
     localStorage.removeItem(perchKey);
     setCpose('loaf'); setCfx('');
-    setClimb({ x0, y0, x1, y1, x2, y2, s0, h });
-    setPerched(false);
-    setTimeout(() => {
+    setClimb({ x0, ledge: perchAt.top, y2: window.innerHeight - 56 - sab, s0, LW, h: LW * 240 / 200, done: () => {
       setX(fx);
       landRef.current = true; setLanded(true);
       spotRef.current = 'peek'; setSpot('peek'); setLeaving(false);
       setClimb(null);
-    }, 4300);
+    } });
+    setPerched(false);
   };
 
   if (climb) return (
     <div ref={climbRef} className={'pet-climb ' + cfx}>
-      <Cat pet={pet} w={LW} pose={ghost ? 'sit' : cpose} tail={cpose === 'loaf' ? 'down' : undefined} />
+      {ghost || cpose === 'sit' || cpose === 'loaf'
+        ? <Cat pet={pet} w={LW} pose={ghost ? 'sit' : cpose} tail={cpose === 'loaf' ? 'down' : undefined} happy={cpose === 'sit'} />
+        : <CatBack pet={pet} w={LW} step={cpose === 'b1' ? 1 : 0} look={cpose === 'look'} />}
       {cfx === 'oops' && <span className="pet-oops">😅</span>}
     </div>
   );

@@ -87,6 +87,7 @@ export default function Rent() {
             {status(mine)}
           </div>
         </div>
+        {house.rent_collector && <Wamd collector={memberOf(house.rent_collector)} amount={shareOf(me.user_id) / 1000} canEdit={isCollector || isAdmin} isCollector={isCollector} showPay={!isCollector && (!mine || mine.status === 'rejected')} onSaved={reload} />}
         {(!mine || mine.status === 'rejected' || mine.status === 'pending') && <>
           {mine?.status === 'rejected' && <div className="banner pr"><Icon n="alert" />المحصّل رفض الإيصال السابق. ارفع إيصال صحيح.</div>}
           {mine?.status === 'pending' ? (
@@ -222,5 +223,51 @@ function RentSettings({ house, active, m, rentFor, rentChanges, onClose, onDone 
         </div>
       </>}
     </Sheet>
+  );
+}
+
+// the collector's WAMD number: copy it, send by WAMD from the bank app, then upload the receipt
+function Wamd({ collector, amount, canEdit, isCollector, showPay, onSaved }) {
+  const num = collector?.wamd_phone || '';
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState(num);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState('');
+  const copy = async (text, k) => { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } setCopied(k); setTimeout(() => setCopied(''), 1600); };
+  async function save() {
+    const clean = v.replace(/[^0-9+]/g, '');
+    if (clean && clean.length < 6) return notify('الرقم قصير');
+    setBusy(true);
+    const { error } = await supabase.from('members').update({ wamd_phone: clean || null }).eq('house_id', collector.house_id).eq('user_id', collector.user_id);
+    setBusy(false);
+    if (error) return notify(error.message);
+    setEdit(false); onSaved?.();
+  }
+  if (!collector) return null;
+  if (edit || (!num && isCollector)) return (
+    <div className="card wamd">
+      <div className="wamd-h"><div className="ico"><Icon n="send" /></div><div className="grow"><div className="t">{isCollector ? 'رقم ومض حقك' : `رقم ومض لـ${collector.display_name}`}</div><div className="s">الكل يشوفه وينسخه عشان يحوّل الإيجار عن طريق ومض</div></div></div>
+      <input className="inp" inputMode="tel" dir="ltr" placeholder="99887766" value={v} onChange={(e) => setV(e.target.value)} style={{ marginTop: 10, textAlign: 'center', fontSize: 18, fontWeight: 800, letterSpacing: 1 }} />
+      <div className="row" style={{ gap: 8, marginTop: 10 }}>
+        <button className="btn l sm" style={{ flex: 1 }} disabled={busy} onClick={save}><Icon n="check" />{busy ? '...' : 'حفظ'}</button>
+        {num && <button className="btn o sm" style={{ flex: 1 }} onClick={() => { setV(num); setEdit(false); }}>إلغاء</button>}
+      </div>
+    </div>
+  );
+  if (!num) return showPay ? <div className="banner info"><Icon n="send" />{collector.display_name} ما أضاف رقم ومض بعد. حوّل له بالطريقة اللي تتفقون عليها وارفع الإيصال.</div> : null;
+  if (!showPay && !isCollector) return null;
+  return (
+    <div className="card wamd">
+      <div className="wamd-h">
+        <div className="ico"><Icon n="send" /></div>
+        <div className="grow"><div className="t">{isCollector ? 'رقم ومض حقك' : `حوّل لـ${collector.display_name} بومض`}</div><div className="s">{isCollector ? 'يظهر للكل عشان يحوّلون لك' : 'انسخ الرقم وحوّل من تطبيق البنك'}</div></div>
+        {canEdit && <button className="ic icl" onClick={() => { setV(num); setEdit(true); }} aria-label="تعديل الرقم"><Icon n="edit" /></button>}
+      </div>
+      <button className="wamd-num" onClick={() => copy(num, 'n')}><span dir="ltr">{num}</span><b>{copied === 'n' ? <><Icon n="check" />انتسخ</> : <><Icon n="copy" />نسخ</>}</b></button>
+      {showPay && <>
+        <button className="wamd-amt" onClick={() => copy(amount.toFixed(3), 'a')}><span>حصتك</span><span className="grow" style={{ textAlign: 'left' }}>{fmt(amount)}</span><b>{copied === 'a' ? <Icon n="check" /> : <Icon n="copy" />}</b></button>
+        <div className="wamd-steps"><span><i>١</i>انسخ الرقم</span><span><i>٢</i>حوّل بومض</span><span><i>٣</i>ارفع الإيصال تحت</span></div>
+      </>}
+    </div>
   );
 }

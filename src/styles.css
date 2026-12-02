@@ -455,3 +455,14 @@ html,body{overscroll-behavior-y:contain}
 .pet-bubbles{position:absolute;inset:0;pointer-events:none}
 .pet-bubbles i{position:absolute;bottom:20%;left:calc(10% + var(--i) * 12%);width:calc(10px + var(--i) % 3 * 6px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff,rgba(190,230,245,.55));border:1.5px solid rgba(76,155,214,.5);animation:petbub 1.8s ease-out calc(var(--i) * .22s) infinite}
 @keyframes petbub{0%{transform:translateY(0) scale(.4);opacity:0}20%{opacity:1}100%{transform:translateY(-110px) scale(1.1);opacity:0}}
+/* WAMD number on the rent page */
+.wamd-h{display:flex;align-items:center;gap:10px}
+.wamd-num{margin-top:12px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--g8);color:#fff;border-radius:18px;padding:12px 16px}
+.wamd-num span{font-size:24px;font-weight:800;letter-spacing:2px}
+.wamd-num b{display:flex;align-items:center;gap:6px;background:var(--lime);color:var(--g8);border-radius:12px;padding:6px 12px;font-size:14px}
+.wamd-num b .i,.wamd-amt b .i{width:17px;height:17px}
+.wamd-amt{margin-top:8px;width:100%;display:flex;align-items:center;gap:10px;background:#F1FBDD;border-radius:14px;padding:10px 14px;font-weight:800;color:var(--g8);font-size:14px}
+.wamd-amt b{display:grid;place-items:center;color:var(--g6)}
+.wamd-steps{display:flex;justify-content:space-between;gap:6px;margin-top:12px;font-size:12px;font-weight:800;color:var(--muted)}
+.wamd-steps span{display:flex;align-items:center;gap:5px}
+.wamd-steps i{font-style:normal;width:20px;height:20px;border-radius:50%;background:var(--lime);color:var(--g8);display:grid;place-items:center;font-size:11px}
