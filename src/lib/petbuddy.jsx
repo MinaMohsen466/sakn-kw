@@ -239,7 +239,7 @@ export function PetBuddy() {
   const [react, setReact] = useState(null); // {k:'play'|'angry', t, n}
   const [menuAt, setMenuAt] = useState(null);
 
-  if (!pet || away) return null;
+  if (!pet || away || (house.pets_mode === 'house' && me.pet_off)) return null;
   const s = stats(pet);
   const asleep = sleeping(pet);
   const req = pets.find((x) => x.visit_req === me.user_id);
