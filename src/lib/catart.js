@@ -1,0 +1,161 @@
+// Cat art (SVG strings). Two styles: cute (4 colours, poses sit/peek/loaf/box) and ghost (white, stands).
+// Clothes go in wear: head (cap, crown, ghutra), face (glasses), neck (scarf, bow), body (hoodie, dishdasha, shorts).
+// Cute style cat: big head, shiny eyes, blush, soft outline. cuteCat(key, {pose, w, mirror, style, cls})
+export const CUTE = {
+  orange: { fur: '#F7A957', fur2: '#FCC98C', stripe: '#E07B2A', belly: '#FFF4E6', eye: '#3FAE5A', eye2: '#1F6E33', line: '#7A4520', ear: '#F9B9B0' },
+  calico: { fur: '#FFFFFF', fur2: '#FFFFFF', stripe: '#8A8F98', belly: '#FFFFFF', eye: '#6B4A2E', eye2: '#3A2414', line: '#5B4A44', ear: '#F9C0C0', patch1: '#F2A65A', patch2: '#5E636B' },
+  grey:   { fur: '#A9B1BB', fur2: '#C9CFD6', stripe: '#6E7782', belly: '#F4F6F8', eye: '#4C9BD6', eye2: '#225B8C', line: '#4A525C', ear: '#F2BFC4' },
+  black:  { fur: '#3B3B44', fur2: '#55555F', stripe: '#2A2A31', belly: '#F7F7F7', eye: '#F2C94C', eye2: '#B8860B', line: '#1E1E24', ear: '#E8A7AE' },
+};
+let __q = 0;
+export function cuteCat(key, o = {}) {
+  const c = CUTE[key], id = 'q' + (++__q), L = c.line, pose = o.pose || 'sit';
+  const sw = 2.4; // outline width
+  const stripes = key === 'calico' || key === 'black' ? '' : `
+    <path d="M100 40 v12 M88 42 q2 6 4 10 M112 42 q-2 6 -4 10" stroke="${c.stripe}" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M42 86 q8 0 13 4 M44 98 q7 -1 11 2 M158 86 q-8 0 -13 4 M156 98 q-7 -1 -11 2" stroke="${c.stripe}" stroke-width="3.5" stroke-linecap="round" fill="none"/>`;
+  const patches = key === 'calico' ? `
+    <path d="M58 52 C64 34 86 30 96 40 C92 54 76 64 60 66 Z" fill="${c.patch1}"/>
+    <path d="M142 50 C136 34 118 32 108 40 C112 52 126 60 144 62 Z" fill="${c.patch2}"/>` : '';
+  const eyes = o.closed
+    ? `<path d="M64 94 q12 -10 24 0 M112 94 q12 -10 24 0" stroke="${L}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`
+    : `<g>
+      <ellipse cx="76" cy="92" rx="15" ry="17" fill="${L}"/><ellipse cx="124" cy="92" rx="15" ry="17" fill="${L}"/>
+      <ellipse cx="76" cy="94" rx="12" ry="14" fill="url(#${id}eye)"/><ellipse cx="124" cy="94" rx="12" ry="14" fill="url(#${id}eye)"/>
+      <ellipse cx="76" cy="95" rx="7" ry="10" fill="#14110F"/><ellipse cx="124" cy="95" rx="7" ry="10" fill="#14110F"/>
+      <circle cx="81" cy="86" r="5.5" fill="#fff"/><circle cx="129" cy="86" r="5.5" fill="#fff"/>
+      <circle cx="71" cy="101" r="2.4" fill="#fff" opacity=".9"/><circle cx="119" cy="101" r="2.4" fill="#fff" opacity=".9"/>
+    </g>`;
+  const face = `
+    ${eyes}
+    <ellipse cx="56" cy="112" rx="10" ry="6" fill="#FF8FA0" opacity=".45"/><ellipse cx="144" cy="112" rx="10" ry="6" fill="#FF8FA0" opacity=".45"/>
+    <path d="M95 108 C95 105 105 105 105 108 C105 111 101 113 100 113 C99 113 95 111 95 108Z" fill="#F07C8E" stroke="${L}" stroke-width="1.2"/>
+    <path d="M100 113 v3 M100 116 q-5 6 -10 2 M100 116 q5 6 10 2" stroke="${L}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    ${o.happy ? `<path d="M93 119 q7 9 14 0 Z" fill="#E86B7E" stroke="${L}" stroke-width="1.6"/>` : ''}
+    <path d="M60 110 L36 106 M60 116 L38 120 M140 110 L164 106 M140 116 L162 120" stroke="${L}" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>`;
+  const head = `
+    <path d="M44 66 L40 24 C40 18 46 16 50 20 L80 44 Z" fill="${c.fur}" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M156 66 L160 24 C160 18 154 16 150 20 L120 44 Z" fill="${key === 'calico' ? c.patch2 : c.fur}" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M50 56 L48 30 L70 46 Z" fill="${c.ear}"/><path d="M150 56 L152 30 L130 46 Z" fill="${c.ear}"/>
+    <path d="M100 36 C146 36 172 60 170 96 C168 128 138 142 100 142 C62 142 32 128 30 96 C28 60 54 36 100 36Z" fill="url(#${id}head)" stroke="${L}" stroke-width="${sw}"/>
+    ${patches}
+    ${stripes}
+    <path d="M100 100 C84 100 76 112 80 122 C84 132 94 136 100 136 C106 136 116 132 120 122 C124 112 116 100 100 100Z" fill="${c.belly}" opacity=".85"/>
+    ${face}`;
+  const defs = `<defs>
+    <radialGradient id="${id}head" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="${c.fur2}"/><stop offset=".75" stop-color="${c.fur}"/><stop offset="1" stop-color="${c.fur}"/></radialGradient>
+    <linearGradient id="${id}body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.fur2}"/><stop offset="1" stop-color="${c.fur}"/></linearGradient>
+    <radialGradient id="${id}eye" cx="50%" cy="70%" r="70%"><stop offset="0" stop-color="${c.eye}"/><stop offset="1" stop-color="${c.eye2}"/></radialGradient>
+  </defs>`;
+  let body = '', vb = '0 0 200 240';
+  if (pose === 'sit') {
+    body = `
+    <ellipse cx="100" cy="232" rx="58" ry="6" fill="#0E3B2E" opacity=".13"/>
+    <path d="M146 214 C186 214 192 176 172 160 C164 154 156 162 164 168 C176 180 170 198 146 200Z" fill="url(#${id}body)" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
+    ${key !== 'calico' && key !== 'black' ? `<path d="M170 164 l-7 6 M176 176 l-9 3" stroke="${c.stripe}" stroke-width="3.5" stroke-linecap="round"/>` : ''}
+    <path d="M100 128 C68 128 54 156 56 190 C57 214 70 228 100 228 C130 228 143 214 144 190 C146 156 132 128 100 128Z" fill="url(#${id}body)" stroke="${L}" stroke-width="${sw}"/>
+    ${key === 'calico' ? `<path d="M128 150 C142 160 146 186 140 204 C128 196 122 172 128 150Z" fill="${c.patch1}"/>` : ''}
+    <path d="M100 146 C84 146 78 168 80 190 C82 210 90 220 100 220 C110 220 118 210 120 190 C122 168 116 146 100 146Z" fill="${c.belly}"/>
+    ${key !== 'calico' && key !== 'black' ? `<path d="M60 172 q8 -2 12 4 M60 188 q8 -2 12 4 M140 172 q-8 -2 -12 4 M140 188 q-8 -2 -12 4" stroke="${c.stripe}" stroke-width="3.5" stroke-linecap="round" fill="none"/>` : ''}
+    <path d="M70 230 C62 230 60 214 72 212 C82 211 88 218 86 226 C85 230 78 230 70 230Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>
+    <path d="M130 230 C138 230 140 214 128 212 C118 211 112 218 114 226 C115 230 122 230 130 230Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>
+    <path d="M74 230 v-6 M80 230 v-6 M126 230 v-6 M120 230 v-6" stroke="${L}" stroke-width="1.6" stroke-linecap="round"/>
+    ${o.wave ? `<g transform="rotate(-25 70 160) translate(-6 0)"><ellipse cx="72" cy="122" rx="9" ry="7" fill="${c.belly}"/><path d="M62 160 C56 140 58 124 66 118 C76 114 84 122 82 136 L80 160Z" fill="url(#${id}body)" stroke="${L}" stroke-width="${sw}"/><path d="M64 124 v6 M70 120 v6 M76 122 v6" stroke="${L}" stroke-width="1.6" stroke-linecap="round"/></g>` : ''}`;
+  } else if (pose === 'peek') {
+    vb = '0 0 200 170';
+    body = `
+    <path d="M56 160 C48 160 46 146 58 144 C70 142 76 150 74 156 C73 160 64 160 56 160Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>
+    <path d="M144 160 C152 160 154 146 142 144 C130 142 124 150 126 156 C127 160 136 160 144 160Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>
+    <path d="M58 160 v-6 M64 160 v-7 M70 160 v-6 M130 160 v-6 M136 160 v-7 M142 160 v-6" stroke="${L}" stroke-width="1.6" stroke-linecap="round"/>`;
+  } else if (pose === 'loaf') {
+    vb = '0 0 220 200';
+    body = `
+    <ellipse cx="110" cy="192" rx="88" ry="6" fill="#0E3B2E" opacity=".13"/>
+    <path d="M30 160 C14 160 12 136 26 128 C34 124 40 132 32 138 C26 144 30 156 40 156Z" fill="url(#${id}body)" stroke="${L}" stroke-width="${sw}" transform="translate(4 20)"/>
+    <path d="M30 150 C30 120 70 112 110 112 C150 112 190 120 190 150 C190 178 172 188 110 188 C48 188 30 178 30 150Z" fill="url(#${id}body)" stroke="${L}" stroke-width="${sw}"/>
+    ${key === 'calico' ? `<path d="M150 118 C176 124 186 140 184 160 C170 158 154 140 150 118Z" fill="${c.patch2}"/>` : ''}
+    ${key !== 'calico' && key !== 'black' ? `<path d="M44 140 q10 -4 18 4 M158 140 q10 -4 18 4 M48 160 q10 -4 16 4 M156 160 q10 -4 16 4" stroke="${c.stripe}" stroke-width="4" stroke-linecap="round" fill="none"/>` : ''}
+    <path d="M86 190 C78 190 76 176 88 174 C98 173 104 180 102 186 C101 190 94 190 86 190Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>
+    <path d="M134 190 C142 190 144 176 132 174 C122 173 116 180 118 186 C119 190 126 190 134 190Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>`;
+  } else if (pose === 'box') {
+    vb = '0 0 220 230';
+    body = `
+    <path d="M24 150 L196 150 L188 226 L32 226 Z" fill="#D9A86C" stroke="#7A5530" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M24 150 L4 126 L72 120 L90 150Z" fill="#E8BE86" stroke="#7A5530" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M196 150 L216 126 L148 120 L130 150Z" fill="#E8BE86" stroke="#7A5530" stroke-width="${sw}" stroke-linejoin="round"/>
+    <path d="M110 160 v56" stroke="#7A5530" stroke-width="2" opacity=".5"/>
+    <path d="M70 156 C62 156 60 142 72 140 C84 138 90 146 88 152 C87 156 78 156 70 156Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>
+    <path d="M150 156 C158 156 160 142 148 140 C136 138 130 146 132 152 C133 156 142 156 150 156Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>`;
+  }
+  const W = o.wear || [], has = (k) => W.includes(k);
+  const headWear = [
+    has('ghutra') ? `<path d="M100 6 C152 6 180 46 174 92 C186 120 184 160 176 176 L150 176 C156 150 156 122 150 104 C146 70 126 56 100 56 C74 56 54 70 50 104 C44 122 44 150 50 176 L24 176 C16 160 14 120 26 92 C20 46 48 6 100 6Z" fill="#FFFFFF" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
+      <path d="M60 46 q40 -22 80 0 M54 70 q46 -18 92 0" stroke="#C9CED6" stroke-width="1.6" fill="none"/>
+      <ellipse cx="100" cy="50" rx="58" ry="12" fill="none" stroke="#1A1A1A" stroke-width="5"/><ellipse cx="100" cy="57" rx="58" ry="12" fill="none" stroke="#1A1A1A" stroke-width="4" opacity=".85"/>` : '',
+    has('cap') ? `<path d="M46 66 C44 30 74 18 100 18 C126 18 156 30 154 66 Z" fill="#0E3B2E" stroke="${L}" stroke-width="${sw}"/><path d="M100 18 v48" stroke="#C6F36B" stroke-width="2"/><circle cx="100" cy="18" r="4" fill="#C6F36B"/><path d="M40 64 C70 56 130 56 160 64 C176 68 186 74 182 80 C150 74 60 72 40 74 Z" fill="#145240" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>` : '',
+    has('crown') ? `<path d="M68 40 L72 12 L86 28 L100 8 L114 28 L128 12 L132 40 Z" fill="#F6C945" stroke="#9A7310" stroke-width="2" stroke-linejoin="round"/><circle cx="100" cy="30" r="3.5" fill="#E5484D"/>` : '',
+    has('glasses') ? `<g><rect x="56" y="80" width="38" height="26" rx="11" fill="#14201A" opacity=".92"/><rect x="106" y="80" width="38" height="26" rx="11" fill="#14201A" opacity=".92"/><path d="M94 88 h12 M56 88 l-14 -4 M144 88 l14 -4" stroke="#14201A" stroke-width="3.5" stroke-linecap="round"/><path d="M62 86 l10 -3 M112 86 l10 -3" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/></g>` : '',
+  ].join('');
+  const bodyWear = pose !== 'sit' ? '' : [
+    has('hoodie') ? `<path d="M100 128 C68 128 54 156 56 190 C57 206 62 214 70 218 L130 218 C138 214 143 206 144 190 C146 156 132 128 100 128Z" fill="#1B6B52" stroke="${L}" stroke-width="${sw}"/><path d="M80 186 h40 v18 h-40z" fill="#145240" stroke="${L}" stroke-width="1.6" rx="4"/><path d="M92 140 v22 M108 140 v22" stroke="#C6F36B" stroke-width="2.4" stroke-linecap="round"/><text x="100" y="182" text-anchor="middle" font-family="Cairo,sans-serif" font-weight="800" font-size="13" fill="#C6F36B">سكني</text>` : '',
+    has('scarf') ? `<path d="M58 132 C80 146 120 146 142 132 L144 146 C120 160 80 160 56 146 Z" fill="#E5484D" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/><path d="M118 150 l6 34 l14 -4 l-6 -32 Z" fill="#E5484D" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/><path d="M70 140 v10 M84 144 v10 M100 146 v10 M116 144 v10 M130 140 v10" stroke="#fff" stroke-width="2.5" opacity=".7"/>` : '',
+    has('bow') ? `<path d="M100 146 L80 136 L80 158 Z M100 146 L120 136 L120 158 Z" fill="#E86A92" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/><circle cx="100" cy="147" r="6" fill="#C94A73" stroke="${L}" stroke-width="1.6"/>` : '',
+    has('dishdasha') ? `<path d="M100 128 C68 128 54 156 56 190 C57 214 70 228 100 228 C130 228 143 214 144 190 C146 156 132 128 100 128Z" fill="#FFFFFF" stroke="${L}" stroke-width="${sw}"/><path d="M100 136 v40" stroke="#C9CED6" stroke-width="2"/><circle cx="100" cy="146" r="2.5" fill="#C9CED6"/><circle cx="100" cy="158" r="2.5" fill="#C9CED6"/>` : '',
+  ].join('') + ((has('hoodie') || has('dishdasha')) && pose === 'sit' ? `<path d="M70 230 C62 230 60 214 72 212 C82 211 88 218 86 226 C85 230 78 230 70 230Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/><path d="M130 230 C138 230 140 214 128 212 C118 211 112 218 114 226 C115 230 122 230 130 230Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>` : '');
+  const headT = pose === 'loaf' ? 'translate(28 22) scale(.82)' : pose === 'box' ? 'translate(10 -2)' : pose === 'peek' ? 'translate(0 20)' : '';
+  const order = pose === 'peek' ? `<g transform="${headT}">${head}${headWear}</g>${body}`
+    : pose === 'box' ? `<g transform="${headT}">${head}${headWear}</g>${body}`
+    : `${body}${bodyWear}<g transform="${headT}">${head}${headWear}</g>`;
+  const [, , vw, vh] = vb.split(' ').map(Number); const w = o.w || 100, h = Math.round(w * vh / vw);
+  return `<svg class="${o.cls || ''}" style="${o.style || ''}" width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${defs}<g ${o.mirror ? `transform="translate(${vw} 0) scale(-1 1)"` : ''}>${order}</g></svg>`;
+}
+
+// "Ghost" style: white sleepy grumpy cat, ink line art, stands on two legs. ghostCat({w, wear:[], hold:'mug'|'phone'|null, mirror})
+export function ghostCat(o = {}) {
+  const W = o.wear || [], has = (k) => W.includes(k), L = '#1B1B1B', s = 2.2, F = '#FFFFFF';
+  const furEdge = 'stroke-linejoin="round" stroke-linecap="round"';
+  const shorts = has('shorts') ? `<path d="M66 196 L134 196 L138 232 L104 234 L100 214 L96 234 L62 232 Z" fill="#F4F4F2" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+    <path d="M66 204 h68" stroke="${L}" stroke-width="1.4"/><path d="M72 208 v22 M80 208 v24 M88 208 v24 M112 208 v24 M120 208 v24 M128 208 v22" stroke="#9AA0A6" stroke-width="1.2"/>` : '';
+  const hoodie = has('hoodie') ? `<path d="M64 146 C60 170 62 190 66 206 L134 206 C138 190 140 170 136 146 C124 136 76 136 64 146Z" fill="#1B6B52" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+    <path d="M84 184 h32 v16 h-32z" fill="#145240" stroke="${L}" stroke-width="1.4"/><path d="M92 146 v18 M108 146 v18" stroke="#C6F36B" stroke-width="2" stroke-linecap="round"/>` : '';
+  const ghutra = has('ghutra') ? `<path d="M100 6 C148 6 168 44 160 86 C170 108 168 140 162 152 L140 152 C144 132 144 110 138 96 C134 70 120 60 100 60 C80 60 66 70 62 96 C56 110 56 132 60 152 L38 152 C32 140 30 108 40 86 C32 44 52 6 100 6Z" fill="#fff" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+    <ellipse cx="100" cy="54" rx="48" ry="10" fill="none" stroke="#1A1A1A" stroke-width="4.5"/><ellipse cx="100" cy="60" rx="48" ry="10" fill="none" stroke="#1A1A1A" stroke-width="3.5"/>` : '';
+  const cap = has('cap') ? `<path d="M56 66 C54 38 78 28 100 28 C122 28 146 38 144 66 Z" fill="#0E3B2E" stroke="${L}" stroke-width="${s}"/><path d="M50 64 C76 58 124 58 150 64 C164 68 172 72 168 78 C140 72 70 72 50 74 Z" fill="#145240" stroke="${L}" stroke-width="${s}"/><circle cx="100" cy="28" r="3.5" fill="#C6F36B"/>` : '';
+  const mug = o.hold === 'mug' ? `<g><path d="M148 140 h26 v28 c0 6 -4 9 -9 9 h-8 c-5 0 -9 -3 -9 -9z" fill="#fff" stroke="${L}" stroke-width="${s}"/><path d="M174 146 c10 0 10 14 0 14" fill="none" stroke="${L}" stroke-width="${s}"/>
+    <path d="M154 132 c-4 -6 4 -10 0 -16 M162 132 c-4 -6 4 -10 0 -16 M170 132 c-4 -6 4 -10 0 -16" stroke="#7A7A7A" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>` : '';
+  const phone = o.hold === 'phone' ? `<rect x="146" y="132" width="20" height="34" rx="4" fill="#0E3B2E" stroke="${L}" stroke-width="${s}"/><rect x="149" y="136" width="14" height="24" rx="2" fill="#C6F36B"/>` : '';
+  const body = `
+   <ellipse cx="100" cy="252" rx="46" ry="5" fill="#0E3B2E" opacity=".12"/>
+   <!-- tail -->
+   <path d="M134 200 C160 196 170 176 160 160 C154 150 166 142 172 152 C184 172 172 210 136 214" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   <!-- legs -->
+   <path d="M74 214 L72 246 C72 251 90 251 90 246 L92 214Z" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   <path d="M108 214 L110 246 C110 251 128 251 128 246 L126 214Z" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   <path d="M78 248 v-4 M84 248 v-4 M116 248 v-4 M122 248 v-4" stroke="${L}" stroke-width="1.2"/>
+   <!-- torso -->
+   <path d="M68 140 C58 160 60 196 66 214 C80 222 120 222 134 214 C140 196 142 160 132 140 C120 132 80 132 68 140Z" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   <path d="M90 150 l4 6 l3 -5 l3 7 l3 -6 l4 5" stroke="${L}" stroke-width="1.3" fill="none" ${furEdge}/>
+   ${shorts}${hoodie}
+   <!-- arms -->
+   <path d="M68 148 C56 160 54 180 58 194 C60 200 70 200 70 192 C70 180 72 166 78 156" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   <path d="M126 150 C136 152 146 150 152 146 C158 144 160 154 154 158 C146 162 134 164 124 162" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   ${mug}${phone}`;
+  const head = `
+   <path d="M60 64 L58 22 C58 18 62 16 66 19 L88 44" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   <path d="M140 64 L142 22 C142 18 138 16 134 19 L112 44" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   <path d="M64 54 L63 30 L78 44 M136 54 L137 30 L122 44" stroke="${L}" stroke-width="1.2" fill="none" opacity=".6"/>
+   <path d="M100 38 C124 38 142 50 146 70 L156 76 L148 82 L156 90 L146 94 L152 104 L140 106 C132 124 116 134 100 134 C84 134 68 124 60 106 L48 104 L54 94 L44 90 L52 82 L44 76 L54 70 C58 50 76 38 100 38Z" fill="${F}" stroke="${L}" stroke-width="${s}" ${furEdge}/>
+   <path d="M92 40 l4 -10 l2 8 l5 -12 l1 12 l5 -8" stroke="${L}" stroke-width="1.6" fill="${F}" ${furEdge}/>
+   <!-- sleepy grumpy eyes -->
+   <path d="M66 84 C72 80 80 80 88 84" stroke="${L}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+   <path d="M112 84 C120 80 128 80 134 84" stroke="${L}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+   <path d="M68 86 C70 94 86 94 87 86 Z" fill="#222"/><path d="M113 86 C114 94 130 94 132 86 Z" fill="#222"/>
+   <path d="M64 76 l18 3 M136 76 l-18 3" stroke="${L}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+   <path d="M96 100 h8 l-4 4 z" fill="#E9A0A8" stroke="${L}" stroke-width="1"/>
+   <path d="M95 112 q5 -3 10 0" stroke="${L}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+   <path d="M86 104 L58 100 M86 108 L60 112 M114 104 L142 100 M114 108 L140 112" stroke="${L}" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+   ${ghutra}${cap}`;
+  const vb = o.view || '0 0 200 260', [, , vw, vh] = vb.split(' ').map(Number);
+  const w = o.w || 120, h = Math.round(w * vh / vw);
+  return `<svg class="${o.cls || ''}" style="${o.style || ''}" width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg"><g ${o.mirror ? 'transform="translate(200 0) scale(-1 1)"' : ''}>${body}${head}</g></svg>`;
+}

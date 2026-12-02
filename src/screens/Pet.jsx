@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react';
+import { useHouse, go } from '../App';
+import { supabase } from '../lib/supabase';
+import { ask, notify } from '../lib/dialog';
+import { Header, Icon, Sheet } from '../lib/ui';
+import { Cat, COLORS, mood, myPet, petAction, sleeping, stats, toggleWear, usePets, wearFor } from '../lib/pets';
+
+// My cat (or the house cat): care, clothes, visits.
+export default function Pet() {
+  const { house, me, nameOf, active, isOwner } = useHouse();
+  const [pets, reload] = usePets(house);
+  const [events, setEvents] = useState([]);
+  const [closet, setCloset] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [say, setSay] = useState('');
+  const loadEvents = () => supabase.from('pet_events').select('*').eq('house_id', house.id).order('created_at', { ascending: false }).limit(12).then(({ data }) => setEvents(data || []));
+  useEffect(() => { if (house.pets_mode !== 'off') loadEvents(); }, [house.id, pets]);
+
+  if (!house.pets_mode || house.pets_mode === 'off') return (
+    <><Header title="القطط" icon="paw" onBack={() => history.back()} />
+      <div className="content"><div className="card empty"><Icon n="paw" /><div>القطط مو مفعّلة في هالسكن.{isOwner ? <><br />تقدر تفعّلها من <a className="link" href="#/admin">لوحة الأدمن</a>.</> : <><br />اطلب من الأدمن يفعّلها.</>}</div></div></div></>
+  );
+  if (!pets) return <><Header title="القطط" icon="paw" onBack={() => history.back()} /><div className="content"><div className="card empty">…</div></div></>;
+
+  const pet = myPet(house, pets, me.user_id);
+  if (!pet) return <><Header title="تبنّى قطّتك" icon="paw" onBack={() => history.back()} /><div className="content"><Adopt house={house} me={me} onDone={reload} /></div></>;
+
+  const petName = (id) => pets.find((x) => x.id === id)?.name || '';
+  const guests = pets.filter((x) => x.visiting === me.user_id && x.id !== pet.id);
+  const away = pet.visiting && house.pets_mode === 'each';
+  const host = away ? pets.find((x) => x.owner === pet.visiting) : null;
+  const s = stats(pet);
+  const asleep = sleeping(pet);
+
+  async function act(kind, target = pet, hostId) {
+    setBusy(kind + target.id);
+    try { const note = await petAction(target, kind, hostId); setSay(`${target.name} ${note}`); await reload(); }
+    catch (e) { notify(e.message === 'host has no cat' ? 'ما عنده قطّة بعد' : e.message); }
+    setBusy('');
+  }
+  async function visit(m) {
+    if (!await ask(`ترسل ${pet.name} زيارة عند ${nameOf(m.user_id)}؟`)) return;
+    act('visit', pet, m.user_id);
+  }
+
+  return (
+    <>
+      <Header title={pet.name} icon="paw" sub={house.pets_mode === 'house' ? 'قطّة السكن' : 'قطّتك'} onBack={() => history.back()}
+        right={<button className="ic icl" onClick={() => setCloset(true)} aria-label="الدولاب"><Icon n="shirt" /></button>} />
+      <div className="content">
+        <div className="pet-room">
+          <div className="pet-win" /><div className="pet-floor" /><div className="pet-rug" />
+          {away ? (
+            <div className="pet-away"><Icon n="door" /><b>{pet.name} في زيارة عند {nameOf(pet.visiting)}</b>
+              <button className="btn l sm" disabled={!!busy} onClick={() => act('return')}><Icon n="home" />رجّعها البيت</button></div>
+          ) : (
+            <div className="pet-stage">
+              {guests.map((g) => <Cat key={g.id} pet={g} w={96} mirror className="pet-cat" />)}
+              <Cat pet={pet} w={guests.length ? 96 : 120} pose={asleep ? 'loaf' : 'sit'} closed={asleep} happy={s.food > 70 && s.fun > 70} className="pet-cat bob" />
+            </div>
+          )}
+          {!away && <div className="pet-say">{say || mood(pet)}</div>}
+        </div>
+
+        {away && host && <div className="banner info"><Icon n="paw" />تلعب الحين مع {host.name}. تقدر تشوفهم من هنا.</div>}
+        {away && host && <Together pet={pet} other={host} busy={busy} act={act} />}
+
+        {!away && <>
+          <div className="card pet-stats">
+            <Meter icon="fish" label="الشبع" v={s.food} c="#F2A65A" />
+            <Meter icon="ball" label="السعادة" v={s.fun} c="var(--pos)" />
+            <Meter icon="drop" label="النظافة" v={s.clean} c="#4C9BD6" />
+          </div>
+          <div className="card qa" style={{ padding: '14px 8px' }}>
+            {[['feed', 'fish', 'أكّل'], ['play', 'ball', 'العب'], ['bath', 'bath', 'نظّف'], ['sleep', 'moon', 'نوّم']].map(([k, i, l]) => (
+              <button key={k} className={busy === k + pet.id ? 'hl' : ''} disabled={!!busy} onClick={() => act(k)}><i><Icon n={i} /></i>{l}</button>
+            ))}
+          </div>
+        </>}
+
+        {guests.map((g) => <div key={g.id}>
+          <div className="sec">{g.name} عندك زيارة ({nameOf(g.owner)})</div>
+          {pet && <Together pet={g} other={pet} busy={busy} act={act} />}
+        </div>)}
+
+        {house.pets_mode === 'each' && <>
+          <div className="sec">قطط السكن</div>
+          <div className="card" style={{ padding: '4px 14px' }}>
+            {active.filter((m) => m.user_id !== me.user_id).map((m) => {
+              const p = pets.find((x) => x.owner === m.user_id);
+              return (
+                <div className="li" key={m.user_id}>
+                  <span className="pet-mini">{p ? <Cat pet={p} w={44} /> : <Icon n="paw" />}</span>
+                  <div className="grow"><div className="t">{p ? p.name : 'ما عنده قطّة'}</div><div className="s">{m.display_name}{p?.visiting ? ` · في زيارة ${p.visiting === me.user_id ? 'عندك' : 'عند ' + nameOf(p.visiting)}` : p && sleeping(p) ? ' · نايمة' : ''}</div></div>
+                  {house.pets_visits && !away && <button className="btn o sm" style={{ width: 'auto', padding: '0 12px' }} disabled={!!busy} onClick={() => visit(m)}><Icon n="send" />زيارة</button>}
+                </div>
+              );
+            })}
+            {active.length < 2 && <div className="empty">ما في أحد ثاني بالسكن</div>}
+          </div>
+        </>}
+
+        {events.length > 0 && <>
+          <div className="sec">آخر الأخبار</div>
+          <div className="card" style={{ padding: '4px 14px' }}>
+            {events.map((e) => (
+              <div className="li" key={e.id}>
+                <div className="ico"><Icon n={{ feed: 'fish', share: 'fish', play: 'ball', together: 'ball', bath: 'bath', sleep: 'moon', fight: 'swords', makeup: 'hands', visit: 'send', return: 'home' }[e.kind] || 'paw'} /></div>
+                <div className="grow"><div className="t">{petName(e.pet_id)}{e.other_pet && ['together', 'fight', 'share', 'makeup'].includes(e.kind) ? ` و${petName(e.other_pet)}` : ''} {e.note}</div><div className="s">{nameOf(e.actor)} · {new Date(e.created_at).toLocaleTimeString('ar-KW', { hour: 'numeric', minute: '2-digit' })}</div></div>
+              </div>
+            ))}
+          </div>
+        </>}
+      </div>
+      {closet && <Closet pet={pet} onClose={() => setCloset(false)} onSaved={reload} />}
+    </>
+  );
+}
+
+function Meter({ icon, label, v, c }) {
+  return <div className="pet-meter"><span><Icon n={icon} />{label}</span><div className="bar"><i style={{ width: `${Math.max(3, v)}%`, background: c }} /></div><b>{v}%</b></div>;
+}
+
+function Together({ pet, other, busy, act }) {
+  return (
+    <div className="card qa" style={{ padding: '14px 8px' }}>
+      {[['together', 'ball', 'العبوا'], ['share', 'fish', 'أكّلهم'], ['fight', 'swords', 'هواش'], ['makeup', 'hands', 'صالحهم']].map(([k, i, l]) => (
+        <button key={k} className={busy === k + pet.id ? 'hl' : ''} disabled={!!busy} onClick={() => act(k, pet)}><i><Icon n={i} /></i>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+function Looks({ v, set }) {
+  const items = wearFor(v.style);
+  return <>
+    <div className="pet-preview"><Cat pet={v} w={130} happy /></div>
+    <div className="seg"><button className={v.style === 'cute' ? 'on' : ''} onClick={() => set({ ...v, style: 'cute', wear: v.wear.filter((k) => wearFor('cute').some((w) => w.k === k)) })}>كيوت</button><button className={v.style === 'ghost' ? 'on' : ''} onClick={() => set({ ...v, style: 'ghost', wear: v.wear.filter((k) => wearFor('ghost').some((w) => w.k === k)) })}>القطّ الشبح</button></div>
+    {v.style === 'cute' && <div><span className="lbl">اللون</span><div className="chips">{COLORS.map(([k, l, c]) => <button key={k} className={'chip' + (v.color === k ? ' on' : '')} onClick={() => set({ ...v, color: k })}><span className="pet-dot" style={{ background: c }} />{l}</button>)}</div></div>}
+    <div><span className="lbl">الملابس</span><div className="pet-wear">{items.map((w) => (
+      <button key={w.k} className={v.wear.includes(w.k) ? 'on' : ''} onClick={() => set({ ...v, wear: toggleWear(v.wear, w.k) })}><Cat pet={{ ...v, wear: [w.k] }} w={54} />{w.l}</button>
+    ))}</div></div>
+  </>;
+}
+
+function Adopt({ house, me, onDone }) {
+  const [v, set] = useState({ name: '', style: 'cute', color: 'orange', wear: [] });
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!v.name.trim()) return notify('سمّ قطّتك');
+    setBusy(true);
+    const { error } = await supabase.from('pets').insert({ house_id: house.id, owner: house.pets_mode === 'house' ? null : me.user_id, name: v.name.trim(), style: v.style, color: v.color, wear: v.wear });
+    setBusy(false);
+    if (error) return notify(error.message);
+    onDone();
+  }
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div className="banner info"><Icon n="paw" />{house.pets_mode === 'house' ? 'قطّة وحدة للسكن كله، والكل يهتم فيها.' : 'كل واحد له قطّته. اختار شكلها وسمّها.'}</div>
+      <input className="inp" placeholder="اسمها، مثلاً بسبوسة" value={v.name} onChange={(e) => set({ ...v, name: e.target.value })} maxLength={30} />
+      <Looks v={v} set={set} />
+      <button className="btn l" disabled={busy} onClick={save}><Icon n="paw" />تبنّاها</button>
+    </div>
+  );
+}
+
+function Closet({ pet, onClose, onSaved }) {
+  const [v, set] = useState({ name: pet.name, style: pet.style, color: pet.color, wear: pet.wear || [] });
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!v.name.trim()) return notify('سمّ قطّتك');
+    setBusy(true);
+    const { error } = await supabase.from('pets').update({ name: v.name.trim(), style: v.style, color: v.color, wear: v.wear }).eq('id', pet.id);
+    setBusy(false);
+    if (error) return notify(error.message);
+    onSaved(); onClose();
+  }
+  return (
+    <Sheet title="الدولاب" onClose={onClose}>
+      <div className="col" style={{ gap: 14 }}>
+        <input className="inp" value={v.name} onChange={(e) => set({ ...v, name: e.target.value })} maxLength={30} />
+        <Looks v={v} set={set} />
+        <button className="btn l" disabled={busy} onClick={save}><Icon n="check" />حفظ</button>
+      </div>
+    </Sheet>
+  );
+}

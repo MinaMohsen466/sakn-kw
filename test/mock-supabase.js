@@ -1,7 +1,7 @@
 // In-memory mock of the subset of supabase-js used by the app, for UI smoke tests.
 const U1 = 'u1', U2 = 'u2', U3 = 'u3', H = 'h1';
 const db = {
-  houses: [{ id: H, settle_mode: localStorage.getItem('mockPool') ? 'pool' : 'direct', show_chores: true, close_by: 'admins', require_proof: true, name: 'شقة السالمية', invite_code: 'abc12345', rent_amount: 850, rent_due_day: 1, rent_collector: U1, created_by: U1 }],
+  houses: [{ id: H, settle_mode: localStorage.getItem('mockPool') ? 'pool' : 'direct', show_chores: true, pets_mode: localStorage.getItem('petsMode') || 'each', pets_visits: true, pets_mess: true, close_by: 'admins', require_proof: true, name: 'شقة السالمية', invite_code: 'abc12345', rent_amount: 850, rent_due_day: 1, rent_collector: U1, created_by: U1 }],
   members: [
     { house_id: H, user_id: U1, display_name: 'مينا', role: 'admin', phone: '96550001111', rent_weight: 1, room: '1', active: true, joined_at: '1' },
     { house_id: H, user_id: U2, display_name: 'أحمد', role: 'member', phone: '96550002222', rent_weight: 1, room: '2', active: true, joined_at: '2' },
@@ -32,7 +32,7 @@ const db = {
   ],
   dm_seed: null,
   poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
-  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], chat_reactions: [], chores: [], chore_done: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
+  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], chat_reactions: [], chores: [], chore_done: [], pets: JSON.parse(localStorage.getItem('mockPets') || '[]'), pet_events: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 window.__db = db;
 let n = 0; const id = () => 'id' + (++n);
@@ -60,6 +60,7 @@ function q(table) {
     if (op === 'insert') {
       const arr = (Array.isArray(payload) ? payload : [payload]).map((p) => ({ id: id(), created_at: new Date().toISOString(), created_by: U1, by_user: U1, ...p }));
       if (table === 'chores') arr.forEach((r) => { r.active = r.active ?? true; });
+      if (table === 'pets') arr.forEach((r) => { const n = new Date().toISOString(); Object.assign(r, { fed_at: n, played_at: n, bathed_at: n, wear: r.wear || [] }); });
       if (table === 'chore_done') arr.forEach((r) => { r.user_id = r.user_id || U1; });
       if (table === 'period_payments') arr.forEach((r) => { r.user_id = r.user_id || U1; r.status = r.kind === 'pay' ? 'pending' : 'confirmed'; });
       t.push(...arr); return { data: single ? arr[0] : arr, error: null };
@@ -85,6 +86,15 @@ export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,
   rpc: async (fn, a) => {
+    if (fn === 'pet_action') {
+      const p = db.pets.find((x) => x.id === a.p_pet), now = new Date().toISOString(); let note = 'تمام', other = null;
+      if (a.p_kind === 'feed') { p.fed_at = now; note = 'أكلت وشبعت'; } else if (a.p_kind === 'play') { p.played_at = now; note = 'لعبت وانبسطت'; }
+      else if (a.p_kind === 'bath') { p.bathed_at = now; note = 'تنظفت وصارت تلمع'; } else if (a.p_kind === 'sleep') { p.slept_at = now; note = 'نامت'; }
+      else if (a.p_kind === 'visit') { p.visiting = a.p_host; note = 'راحت زيارة'; } else if (a.p_kind === 'return') { p.visiting = null; note = 'رجعت البيت'; }
+      else { other = db.pets.find((x) => x.owner === p.visiting); note = { together: 'لعبوا بالكورة ساعة كاملة', fight: 'تهاوشوا على الكورة، وفاز ' + other.name, share: 'أكلوا سمك مع بعض', makeup: 'تصالحوا وصاروا أصحاب' }[a.p_kind]; }
+      db.pet_events.unshift({ id: 'pe' + Date.now(), house_id: H, pet_id: p.id, other_pet: other?.id, actor: session.user.id, kind: a.p_kind, note, created_at: now });
+      return { data: note, error: null };
+    }
     if (fn === 'open_settle_period') {
       const last = db.settle_periods.reduce((m, p) => (!m || p.end_at > m ? p.end_at : m), null); const cut = new Date().toISOString();
       const win = db.expenses.filter((e) => e.house_id === a.p_house && (!last || e.created_at > last)); const b = {};

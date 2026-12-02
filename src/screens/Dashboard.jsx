@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { DayChip } from '../lib/hourglass';
 import { DaySheet } from '../lib/daysheet';
+import { PetBuddy } from '../lib/petbuddy';
 import { useHouse, go } from '../App';
 import { houseState } from '../lib/balances';
 import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
@@ -138,6 +139,7 @@ export default function Dashboard() {
         {!monthEx.length && <div className="card empty"><Icon n="receipt" /><div>ما في مصاريف هذا الشهر بعد.<br />اضغط + لإضافة أول مصروف.</div></div>}
       </div>
       {day && <DaySheet onClose={() => setDay(false)} />}
+      {house.pets_mode && house.pets_mode !== 'off' && <PetBuddy />}
     </>
   );
 }

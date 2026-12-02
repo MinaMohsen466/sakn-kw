@@ -19,6 +19,7 @@ import Dms from './screens/Dms';
 import Waiting from './screens/Waiting';
 import Admin from './screens/Admin';
 import Chores from './screens/Chores';
+import Pet from './screens/Pet';
 import { PullToRefresh } from './lib/pull';
 import { ChorePopup } from './lib/chorepop';
 import { permOf } from './lib/ui';
@@ -156,6 +157,7 @@ export default function App() {
   else if (route === '/dms') Screen = Dms;
   else if (route === '/admin') Screen = Admin;
   else if (route === '/chores') Screen = Chores;
+  else if (route === '/pet') Screen = Pet;
   const base = '/' + ((route.split('/')[1] || '').split('?')[0]);
 
   return (

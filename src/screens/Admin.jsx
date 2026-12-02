@@ -71,6 +71,24 @@ export default function Admin() {
         </button>
         {house.show_chores && <button className="btn o" onClick={() => go('/chores')}><Icon n="broom" />افتح المهام وأضف الجدول</button>}
 
+        <div className="sec">القطط</div>
+        <div className="seg">
+          {[['off', 'مقفلة'], ['house', 'قطّة للسكن'], ['each', 'قطّة لكل شخص']].map(([k, l]) => (
+            <button key={k} className={(house.pets_mode || 'off') === k ? 'on' : ''} disabled={busy} onClick={() => (house.pets_mode || 'off') !== k && set({ pets_mode: k })}>{l}</button>
+          ))}
+        </div>
+        {house.pets_mode && house.pets_mode !== 'off' && <>
+          {house.pets_mode === 'each' && <button className="card row" style={{ width: '100%', textAlign: 'right' }} disabled={busy} onClick={() => set({ pets_visits: !house.pets_visits })}>
+            <div className="grow"><div className="t">الزيارات والهواش</div><div className="s">كل واحد يقدر يرسل قطّته لغيره، يلعبون ويتهاوشون وياكلون</div></div>
+            <span className={'switch' + (house.pets_visits ? ' on' : '')}><i /></span>
+          </button>}
+          <button className="card row" style={{ width: '100%', textAlign: 'right' }} disabled={busy} onClick={() => set({ pets_mess: !house.pets_mess })}>
+            <div className="grow"><div className="t">تبهدل الشاشة وتتخبّى</div><div className="s">أحياناً تفتح التطبيق تلقى الأزرار مبهدلة والقطّة متخبّية</div></div>
+            <span className={'switch' + (house.pets_mess ? ' on' : '')}><i /></span>
+          </button>
+          <button className="btn o" onClick={() => go('/pet')}><Icon n="paw" />افتح القطط</button>
+        </>}
+
         <div className="sec">المدراء</div>
         <div className="card" style={{ padding: '4px 14px' }}>
           {active.map((m) => (
