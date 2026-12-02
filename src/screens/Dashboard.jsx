@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { DayChip } from '../lib/hourglass';
 import { DaySheet } from '../lib/daysheet';
 import { useHouse, go } from '../App';
-import { computeBalances } from '../lib/balances';
+import { houseState } from '../lib/balances';
 import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
 import { Avatar, CatIcon, catOf, Crystal, Icon } from '../lib/ui';
 
@@ -32,7 +32,7 @@ export default function Dashboard() {
   const monthEx = useMemo(() => data.expenses.filter((e) => { const d = new Date(e.spent_on); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); }), [data, m]);
   const rentF = toFils(rentFor(m));
   const totalFils = monthEx.reduce((a, e) => a + toFils(e.amount), 0) + rentF;
-  const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
+  const { balances } = useMemo(() => houseState(members, data), [members, data]);
   const paidMonth = {}; monthEx.forEach((e) => { paidMonth[e.paid_by] = (paidMonth[e.paid_by] || 0) + toFils(e.amount); });
   const myBal = balances[me.user_id] || 0;
   // my real share this month: what I was included in, plus my part of the rent

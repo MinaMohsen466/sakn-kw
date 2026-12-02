@@ -17,6 +17,7 @@ import Chat from './screens/Chat';
 import Activate from './screens/Activate';
 import Dms from './screens/Dms';
 import Waiting from './screens/Waiting';
+import Admin from './screens/Admin';
 import { PullToRefresh } from './lib/pull';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
@@ -90,18 +91,20 @@ export default function App() {
 
   const reload = useCallback(async () => {
     if (!houseId) return;
-    const [h, m, e, s, rc] = await Promise.all([
+    const [h, m, e, s, rc, sp, pp] = await Promise.all([
       supabase.from('houses').select('*').eq('id', houseId).single(),
       supabase.from('members').select('*').eq('house_id', houseId).order('joined_at'),
       supabase.from('expenses').select('*, expense_splits(user_id, share)').eq('house_id', houseId).order('spent_on', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('settlements').select('*').eq('house_id', houseId).order('created_at', { ascending: false }),
       supabase.from('rent_changes').select('*').eq('house_id', houseId).order('from_month'),
+      supabase.from('settle_periods').select('*').eq('house_id', houseId).order('end_at', { ascending: false }),
+      supabase.from('period_payments').select('*').eq('house_id', houseId).order('created_at', { ascending: false }),
     ]);
     setRentChanges((rc.data || []).slice().sort((a, b) => a.from_month.localeCompare(b.from_month)));
     if (h.error) { localStorage.removeItem('house'); setHouseId(null); return; }
     setHouse(h.data); setMembers(m.data || []);
     const ex = e.data || [];
-    setData({ expenses: ex, splits: ex.flatMap((x) => x.expense_splits.map((sp) => ({ ...sp, expense_id: x.id }))), settlements: s.data || [] });
+    setData({ expenses: ex, splits: ex.flatMap((x) => x.expense_splits.map((sp) => ({ ...sp, expense_id: x.id }))), settlements: s.data || [], periods: sp.data || [], periodPays: pp.data || [] });
   }, [houseId]);
   useEffect(() => { if (houseId) { localStorage.setItem('house', houseId); reload(); } }, [houseId, reload]);
 
@@ -133,7 +136,7 @@ export default function App() {
 
   const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
   if (me.verified_at === null) return <Activate me={me} house={house} onDone={reload} />;
-  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, dmUnread, markChatRead };
+  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', isOwner: house.created_by === me.user_id, canClose: house.created_by === me.user_id || (me.role === 'admin' && house.close_by !== 'owner'), data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, dmUnread, markChatRead };
 
   let Screen = Dashboard, nav = true;
   const refreshAll = async () => { await Promise.all([reload(), countDm()]); };
@@ -149,6 +152,7 @@ export default function App() {
   else if (route === '/account') Screen = Account;
   else if (route === '/chat' || route.startsWith('/chat/')) Screen = Chat;
   else if (route === '/dms') Screen = Dms;
+  else if (route === '/admin') Screen = Admin;
   const base = '/' + ((route.split('/')[1] || '').split('?')[0]);
 
   return (

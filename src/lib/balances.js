@@ -39,3 +39,36 @@ export function directTransfers(expenses, splits, settlements) {
     return f > 0 ? { from: a, to: b, fils: f } : { from: b, to: a, fils: -f };
   }).sort((x, y) => y.fils - x.fils);
 }
+
+// Everything since the last settlement cut, plus what is still outstanding in open periods.
+// Expenses and settlements created before the last cut belong to a period and are settled there.
+export function houseState(members, data) {
+  const periods = data.periods || [], pays = data.periodPays || [];
+  const lastCut = periods.reduce((a, p) => (!a || p.end_at > a ? p.end_at : a), null);
+  const after = (x) => !lastCut || x.created_at > lastCut;
+  const expenses = data.expenses.filter(after);
+  const ids = new Set(expenses.map((e) => e.id));
+  const splits = data.splits.filter((s) => ids.has(s.expense_id));
+  const settlements = data.settlements.filter(after);
+  const running = computeBalances(members, expenses, splits, settlements).balances;
+  const open = periods.filter((p) => p.status === 'open').map((p) => periodState(p, pays));
+  const balances = { ...running };
+  open.forEach((p) => Object.entries(p.left).forEach(([u, f]) => { balances[u] = (balances[u] || 0) + f; }));
+  return { lastCut, expenses, splits, settlements, running, open, balances };
+}
+
+// One period: each member's balance at the cut, what they paid or received since, and what's left.
+export function periodState(p, pays) {
+  const mine = pays.filter((x) => x.period_id === p.id);
+  const rows = Object.entries(p.balances || {}).map(([u, v]) => {
+    const bal = toFils(v);
+    const ps = mine.filter((x) => x.user_id === u);
+    const done = ps.filter((x) => x.status === 'confirmed').reduce((a, x) => a + toFils(x.amount), 0);
+    const waiting = ps.filter((x) => x.status === 'pending').reduce((a, x) => a + toFils(x.amount), 0);
+    const left = bal < 0 ? bal + done : bal - done; // owes: negative until paid; owed: positive until received
+    return { u, bal, done, waiting, left, pays: ps };
+  }).sort((a, b) => b.bal - a.bal);
+  const left = Object.fromEntries(rows.map((r) => [r.u, r.left]));
+  const finished = rows.every((r) => Math.abs(r.left) < 1);
+  return { ...p, rows, left, finished, pending: mine.filter((x) => x.status === 'pending') };
+}

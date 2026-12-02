@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useHouse, go } from '../App';
 import { supabase } from './supabase';
 import { fmt, isoDate, toFils, monthStart } from './money';
+import { houseState } from './balances';
 import { Icon, Sheet, catOf } from './ui';
 
 const DAY = 864e5;
@@ -43,6 +44,16 @@ export function DaySheet({ onClose }) {
       const mine = rent.find((p) => p.user_id === me.user_id);
       if (!mine || mine.status === 'rejected') todo.push({ icon: 'key', t: mine ? 'إيصال الإيجار انرفض' : 'ما رفعت إيصال الإيجار', s: toDue === 0 ? 'الإيجار يستحق اليوم' : `يستحق بعد ${days(toDue)}`, to: '/rent' });
     }
+  }
+  if (house.settle_mode === 'pool') {
+    const st = houseState(members, data);
+    st.open.forEach((p) => {
+      const r = p.rows.find((x) => x.u === me.user_id);
+      if (r && r.bal < 0 && -r.left - r.waiting >= 1) todo.push({ icon: 'coins', t: `عليك ${fmt(-(r.left + r.waiting) / 1000)} في التسوية`, s: 'ادفع وارفق الإيصال', to: '/settle' });
+      if (r && r.bal > 0 && r.left >= 1) todo.push({ icon: 'coins', t: `لك ${fmt(r.left / 1000)} في التسوية`, s: 'لما يوصلك اضغط استلمت حقي', to: '/settle', soft: true });
+      const n = isAdmin ? p.pending.filter((x) => x.user_id !== me.user_id).length : 0;
+      if (n) todo.push({ icon: 'check', t: `${n === 1 ? 'دفعة' : n + ' دفعات'} تنتظر تأكيدك`, s: 'افتح التسويات وراجع الإيصالات', to: '/settle' });
+    });
   }
   const joins = isAdmin ? members.filter((m) => m.pending) : [];
   if (joins.length) todo.push({ icon: 'users', t: `${joins.length === 1 ? 'طلب انضمام' : joins.length + ' طلبات انضمام'}`, s: joins.length === 1 ? `${joins[0].display_name} يبي ينضم للسكن` : 'وافق أو ارفض من صفحة الأعضاء', to: '/members' });

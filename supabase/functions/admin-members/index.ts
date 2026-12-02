@@ -79,6 +79,9 @@ Deno.serve(async (req) => {
       const { data: target } = await admin.from("members").select("user_id").eq("house_id", house_id).eq("user_id", body.user_id).maybeSingle();
       if (!target) return json({ error: "not a member" }, 404);
       if (body.user_id === user.id) return json({ error: "use account page" }, 400);
+      // nobody can reset the owner's (house creator's) password
+      const { data: owned } = await admin.from("houses").select("id").eq("created_by", body.user_id).limit(1);
+      if (owned?.length) return json({ error: "owner", code: "owner" }, 403);
       // An admin may only reset a password if they are admin of EVERY house the member belongs to.
       // Otherwise an admin of one house could take over an account that also belongs to other houses.
       const { data: theirs } = await admin.from("members").select("house_id").eq("user_id", body.user_id).or("active.eq.true,pending.eq.true");

@@ -1,7 +1,7 @@
 // In-memory mock of the subset of supabase-js used by the app, for UI smoke tests.
 const U1 = 'u1', U2 = 'u2', U3 = 'u3', H = 'h1';
 const db = {
-  houses: [{ id: H, name: 'شقة السالمية', invite_code: 'abc12345', rent_amount: 850, rent_due_day: 1, rent_collector: U1, created_by: U1 }],
+  houses: [{ id: H, settle_mode: localStorage.getItem('mockPool') ? 'pool' : 'direct', close_by: 'admins', require_proof: true, name: 'شقة السالمية', invite_code: 'abc12345', rent_amount: 850, rent_due_day: 1, rent_collector: U1, created_by: U1 }],
   members: [
     { house_id: H, user_id: U1, display_name: 'مينا', role: 'admin', phone: '96550001111', rent_weight: 1, room: '1', active: true, joined_at: '1' },
     { house_id: H, user_id: U2, display_name: 'أحمد', role: 'member', phone: '96550002222', rent_weight: 1, room: '2', active: true, joined_at: '2' },
@@ -9,9 +9,9 @@ const db = {
     { house_id: H, user_id: U3, display_name: 'يوسف', role: 'member', phone: '96550003333', rent_weight: 1, room: null, active: true, joined_at: '3' },
   ],
   expenses: [
-    { id: 'e1', house_id: H, amount: 24.75, category: 'groceries', title: 'مشتريات الجمعية', paid_by: U2, spent_on: new Date().toISOString().slice(0, 10), created_by: U2 },
-    { id: 'e2', house_id: H, amount: 12, category: 'cleaning', title: 'منظفات', paid_by: U1, spent_on: new Date().toISOString().slice(0, 10), created_by: U1 },
-    { id: 'e3', house_id: H, amount: 35, category: 'maintenance', title: 'تصليح المكيف', paid_by: U3, spent_on: new Date().toISOString().slice(0, 10), created_by: U3 },
+    { id: 'e1', house_id: H, amount: 24.75, category: 'groceries', title: 'مشتريات الجمعية', paid_by: U2, spent_on: new Date().toISOString().slice(0, 10), created_by: U2, created_at: '2026-11-20T10:00:00Z' },
+    { id: 'e2', house_id: H, amount: 12, category: 'cleaning', title: 'منظفات', paid_by: U1, spent_on: new Date().toISOString().slice(0, 10), created_by: U1, created_at: '2026-11-21T10:00:00Z' },
+    { id: 'e3', house_id: H, amount: 35, category: 'maintenance', title: 'تصليح المكيف', paid_by: U3, spent_on: new Date().toISOString().slice(0, 10), created_by: U3, created_at: '2026-11-22T10:00:00Z' },
   ],
   expense_splits: [
     { expense_id: 'e1', user_id: U1, share: 8.25 }, { expense_id: 'e1', user_id: U2, share: 8.25 }, { expense_id: 'e1', user_id: U3, share: 8.25 },
@@ -32,7 +32,7 @@ const db = {
   ],
   dm_seed: null,
   poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
-  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
+  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 window.__db = db;
 let n = 0; const id = () => 'id' + (++n);
@@ -57,6 +57,7 @@ function q(table) {
     const t = db[table];
     if (op === 'insert') {
       const arr = (Array.isArray(payload) ? payload : [payload]).map((p) => ({ id: id(), created_at: new Date().toISOString(), created_by: U1, by_user: U1, ...p }));
+      if (table === 'period_payments') arr.forEach((r) => { r.user_id = r.user_id || U1; r.status = r.kind === 'pay' ? 'pending' : 'confirmed'; });
       t.push(...arr); return { data: single ? arr[0] : arr, error: null };
     }
     let out = t.filter((r) => filters.every((f) => f(r)));
@@ -79,7 +80,16 @@ const session = AS ? { user: { id: U2, email: '96550002222@phone.sakn-kw.app', u
 export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,
-  rpc: async (fn, a) => { if (fn === 'add_expense') { const id = 'e' + Date.now(); db.expenses.unshift({ id, house_id: a.p_house, amount: a.p_amount, category: a.p_category, title: a.p_title, paid_by: a.p_paid_by, spent_on: a.p_spent_on, receipt_path: a.p_receipt, created_by: session.user.id, created_at: new Date().toISOString() }); a.p_splits.forEach((x) => db.expense_splits.push({ expense_id: id, ...x })); return { data: id, error: null }; } if (fn === 'verify_me') { const m = db.members.find((x) => x.user_id === session.user.id); if (m) m.verified_at = new Date().toISOString(); return { data: null, error: null }; } return { data: H, error: null }; },
+  rpc: async (fn, a) => {
+    if (fn === 'open_settle_period') {
+      const last = db.settle_periods.reduce((m, p) => (!m || p.end_at > m ? p.end_at : m), null); const cut = new Date().toISOString();
+      const win = db.expenses.filter((e) => e.house_id === a.p_house && (!last || e.created_at > last)); const b = {};
+      win.forEach((e) => { b[e.paid_by] = (b[e.paid_by] || 0) + Number(e.amount); db.expense_splits.filter((x) => x.expense_id === e.id).forEach((x) => { b[x.user_id] = (b[x.user_id] || 0) - Number(x.share); }); });
+      db.settlements.filter((x) => x.confirmed !== false && (!last || x.created_at > last)).forEach((x) => { b[x.from_user] = (b[x.from_user] || 0) + Number(x.amount); b[x.to_user] = (b[x.to_user] || 0) - Number(x.amount); });
+      Object.keys(b).forEach((k) => { b[k] = Math.round(b[k] * 1000) / 1000; if (!b[k]) delete b[k]; });
+      const id = 'p' + Date.now(); db.settle_periods.unshift({ id, house_id: a.p_house, start_at: last, end_at: cut, balances: b, status: 'open', created_by: session.user.id }); return { data: id, error: null };
+    }
+    if (fn === 'close_settle_period') { const p = db.settle_periods.find((x) => x.id === a.p_id); p.status = 'closed'; p.closed_at = new Date().toISOString(); p.closed_by = session.user.id; return { data: null, error: null }; } if (fn === 'add_expense') { const id = 'e' + Date.now(); db.expenses.unshift({ id, house_id: a.p_house, amount: a.p_amount, category: a.p_category, title: a.p_title, paid_by: a.p_paid_by, spent_on: a.p_spent_on, receipt_path: a.p_receipt, created_by: session.user.id, created_at: new Date().toISOString() }); a.p_splits.forEach((x) => db.expense_splits.push({ expense_id: id, ...x })); return { data: id, error: null }; } if (fn === 'verify_me') { const m = db.members.find((x) => x.user_id === session.user.id); if (m) m.verified_at = new Date().toISOString(); return { data: null, error: null }; } return { data: H, error: null }; },
   channel: () => { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel: () => {},
   functions: { invoke: async (_n, { body }) => { if (_n === 'push-notify') return { data: { sent: 0 }, error: null }; if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9', verified_at: null }); return { data: { temp_password: '482913' }, error: null }; } },
   auth: {

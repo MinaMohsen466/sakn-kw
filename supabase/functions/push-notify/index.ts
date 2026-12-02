@@ -40,6 +40,34 @@ async function settlePush(admin: any, uid: string, id: string) {
   return json({ sent });
 }
 
+// Pool settlement: a member paid -> tell the managers; a manager decided -> tell the member.
+async function periodPush(admin: any, uid: string, id: string) {
+  const { data: x } = await admin.from("period_payments").select("*").eq("id", id).maybeSingle();
+  if (!x || x.kind !== "pay") return json({ error: "not found" }, 404);
+  const { data: members } = await admin.from("members").select("user_id, display_name, role, active").eq("house_id", x.house_id);
+  const { data: house } = await admin.from("houses").select("name, created_by").eq("id", x.house_id).single();
+  const isMgr = (u: string) => (members || []).some((m: any) => m.user_id === u && m.active && m.role === "admin") || house?.created_by === u;
+  const name = (u: string) => members?.find((m: any) => m.user_id === u)?.display_name || "عضو";
+  const amt = Number(x.amount).toFixed(3) + " د.ك";
+  let targets: string[] = [], payload = "";
+  if (x.status === "pending" && x.user_id === uid) {
+    targets = (members || []).filter((m: any) => m.user_id !== uid && isMgr(m.user_id)).map((m: any) => m.user_id);
+    payload = JSON.stringify({ title: `💸 ${name(uid)} دفع حصته · ${house?.name || "سكني"}`, body: `${amt} ${x.method === "cash" ? "كاش" : "تحويل"} · راجع وأكّد`, url: "/#/settle", tag: "pp-" + x.id });
+  } else if (x.status !== "pending" && x.decided_by === uid && isMgr(uid)) {
+    targets = [x.user_id];
+    payload = JSON.stringify({ title: x.status === "confirmed" ? `✅ ${name(uid)} أكّد دفعتك` : `❌ ${name(uid)} رفض دفعتك`, body: `${amt} · ${house?.name || "سكني"}`, url: "/#/settle", tag: "pp-" + x.id });
+  } else return json({ error: "not allowed" }, 403);
+  if (!targets.length) return json({ sent: 0 });
+  const [{ data: cfg }, { data: subs }] = await Promise.all([admin.rpc("push_config"), admin.from("push_subscriptions").select("*").in("user_id", targets)]);
+  webpush.setVapidDetails(cfg.vapid_subject, cfg.vapid_public, cfg.vapid_private);
+  let sent = 0;
+  await Promise.all((subs || []).map(async (s: any) => {
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400, urgency: "high" }); sent++; }
+    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await admin.from("push_subscriptions").delete().eq("endpoint", s.endpoint); }
+  }));
+  return json({ sent });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -50,6 +78,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     if (body.settlement_id) return await settlePush(admin, user.id, body.settlement_id);
+    if (body.period_payment_id) return await periodPush(admin, user.id, body.period_payment_id);
     const { message_id } = body;
     const { data: m } = await admin.from("chat_messages").select("*").eq("id", message_id).maybeSingle();
     if (!m || m.user_id !== user.id) return json({ error: "not your message" }, 403);

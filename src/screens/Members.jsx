@@ -3,7 +3,7 @@ import { ask, notify } from '../lib/dialog';
 import { useEffect, useMemo, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
-import { computeBalances } from '../lib/balances';
+import { houseState } from '../lib/balances';
 import { fmt } from '../lib/money';
 import { Avatar, defaultPerms, Header, Icon, PermsEditor, PERMS, permOf, Sheet, waLink, WaButton } from '../lib/ui';
 import { normalizePhone, prettyPhone } from '../lib/phone';
@@ -26,12 +26,12 @@ const credsText = (name, phone, pw) =>
   `هلا ${name} 👋\nضفتك في تطبيق سكني لمصاريف السكن.\nالرابط: ${location.origin}\nرقم الدخول: ${phone}\nكلمة السر المؤقتة: ${pw}\nأول ما تدخل بيطلب منك تختار كلمة سر جديدة عشان يتفعّل حسابك.`;
 
 export default function Members() {
-  const { house, members, active, me, isAdmin, data, reload } = useHouse();
+  const { house, members, active, me, isAdmin, isOwner, data, reload } = useHouse();
   const [edit, setEdit] = useState(null);
   const [adding, setAdding] = useState(false);
   const [creds, setCreds] = useState(null);
   const [copied, setCopied] = useState(false);
-  const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
+  const { balances } = useMemo(() => houseState(members, data), [members, data]);
   const link = `${location.origin}/#/join/${house.invite_code}`;
   const [funds, setFunds] = useState([]);
   useEffect(() => { supabase.from('funds').select('custodian').eq('house_id', house.id).then(({ data }) => setFunds(data || [])); }, [house.id]);
@@ -53,7 +53,7 @@ export default function Members() {
   }
   return (
     <>
-      <Header title="السكن" icon="users" sub={`${house.name} · ${active.length} أعضاء`} right={isAdmin && <button className="ic icl" onClick={() => setAdding(true)} aria-label="إضافة عضو"><Icon n="plus" /></button>} />
+      <Header title="السكن" icon="users" sub={`${house.name} · ${active.length} أعضاء`} right={<div className="row" style={{ gap: 6 }}>{isOwner && <a className="ic icl" href="#/admin" aria-label="لوحة الأدمن"><Icon n="sliders" /></a>}{isAdmin && <button className="ic icl" onClick={() => setAdding(true)} aria-label="إضافة عضو"><Icon n="plus" /></button>}</div>} />
       <div className="content">
         <div className="card qa" style={{ padding: '14px 8px' }}>
           <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
@@ -89,10 +89,10 @@ export default function Members() {
         )}
         <div className="card" style={{ padding: '6px 16px' }}>
           {active.map((m) => { const b = balances[m.user_id] || 0; return (
-            <button className="li" key={m.user_id} style={{ width: '100%', textAlign: 'right' }} onClick={() => m.user_id === me.user_id ? (location.hash = '/account') : isAdmin && setEdit({ ...m, rent_weight: String(m.rent_weight) })}>
+            <button className="li" key={m.user_id} style={{ width: '100%', textAlign: 'right' }} onClick={() => m.user_id === me.user_id ? (location.hash = '/account') : isAdmin && (m.user_id !== house.created_by || isOwner) && setEdit({ ...m, rent_weight: String(m.rent_weight) })}>
               <Avatar m={m} />
               <div className="grow">
-                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.role === 'admin' && <span className="pill pl">مدير</span>}{m.verified_at === null && <span className="pill pa">بانتظار التفعيل</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}{isAdmin && m.role !== 'admin' && PERMS.filter((p) => !p.def && permOf(m, p.k)).map((p) => <span key={p.k} className="pill pn">{p.label}</span>)}{isAdmin && m.role !== 'admin' && !permOf(m, 'add_expense') && <span className="pill pr">بدون مصاريف</span>}</div>
+                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.user_id === house.created_by ? <span className="pill pl">أدمن</span> : m.role === 'admin' && <span className="pill pl">مدير</span>}{m.verified_at === null && <span className="pill pa">بانتظار التفعيل</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}{isAdmin && m.role !== 'admin' && PERMS.filter((p) => !p.def && permOf(m, p.k)).map((p) => <span key={p.k} className="pill pn">{p.label}</span>)}{isAdmin && m.role !== 'admin' && !permOf(m, 'add_expense') && <span className="pill pr">بدون مصاريف</span>}</div>
                 <div className="s">{[house.rent_collector === m.user_id && 'محصّل الإيجار', m.room && `غرفة ${m.room}`].filter(Boolean).join(' · ') || ' '}</div>
                 <div className="s" dir="ltr" style={{ textAlign: 'right' }}>{prettyPhone(m.phone)}</div>
               </div>

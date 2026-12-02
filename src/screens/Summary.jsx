@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
-import { directTransfers } from '../lib/balances';
+import { directTransfers, houseState } from '../lib/balances';
 import { fmt, isoDate, monthLabel, monthStart, shortDate, splitFils, toFils } from '../lib/money';
 import { Avatar, CatIcon, catOf, Header, Icon, waLink } from '../lib/ui';
 
@@ -32,7 +32,7 @@ export default function Summary() {
     return { ex, exF, rentF, per, catList, top, total: exF + rentF };
   }, [data, m, active, rentFor]);
 
-  const transfers = useMemo(() => directTransfers(data.expenses, data.splits, data.settlements), [data]);
+  const transfers = useMemo(() => { if (house.settle_mode === 'pool') return []; const w = houseState(members, data); return directTransfers(w.expenses, w.splits, w.settlements); }, [data, members, house.settle_mode]);
   const rentEach = active.length ? r.rentF / active.length : 0;
   const myShare = (r.per[me.user_id]?.share || 0) + (active.some((x) => x.user_id === me.user_id) ? rentEach : 0);
   const payOf = (uid) => pays.find((p) => p.user_id === uid);

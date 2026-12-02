@@ -2,7 +2,8 @@ import { ask, notify } from '../lib/dialog';
 import { useMemo, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
-import { computeBalances, directTransfers } from '../lib/balances';
+import { directTransfers, houseState } from '../lib/balances';
+import PoolSettle from './PoolSettle';
 import { fmt, shortDate, toFils } from '../lib/money';
 import { AmountInput, Avatar, FilePick, Header, Icon, Sheet, waLink, WaButton } from '../lib/ui';
 import { openReceipt, uploadReceipt, uploadErrorText } from '../lib/receipts';
@@ -12,11 +13,17 @@ import { notifySettle } from '../lib/push';
 // what they shared. Only the receiver can mark money as received. Anyone else records it
 // as waiting (with a transfer receipt, or as cash), and the receiver confirms it.
 export default function Settle() {
-  const { house, members, me, data, reload, nameOf, memberOf, phoneOf } = useHouse();
+  const { house } = useHouse();
+  return house.settle_mode === 'pool' ? <PoolSettle /> : <DirectSettle />;
+}
+
+function DirectSettle() {
+  const { house, members, me, data: all, reload, nameOf, memberOf, phoneOf } = useHouse();
+  const st = useMemo(() => houseState(members, all), [members, all]);
+  const data = { expenses: st.expenses, splits: st.splits, settlements: st.settlements };
   const [pay, setPay] = useState(null); // transfer being recorded
-  const transfers = useMemo(() => directTransfers(data.expenses, data.splits, data.settlements), [data]);
-  const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
-  const myBal = balances[me.user_id] || 0;
+  const transfers = useMemo(() => directTransfers(st.expenses, st.splits, st.settlements), [st]);
+  const myBal = st.balances[me.user_id] || 0;
   const pending = data.settlements.filter((s) => s.confirmed === false);
   const settled = data.settlements.filter((s) => s.confirmed !== false);
   const pendingF = (from, to) => pending.filter((s) => s.from_user === from && s.to_user === to).reduce((a, s) => a + toFils(s.amount), 0);
