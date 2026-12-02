@@ -44,7 +44,7 @@ export default function Auth() {
     if (error) {
       const m = error.message;
       if (mode === 'login' && m.includes('Invalid login')) noteFail();
-      setErr(m.includes('Invalid login') ? 'رقم الهاتف أو كلمة السر غير صحيحة' : m.includes('not confirmed') ? 'الحساب غير مفعّل بعد، تواصل مع مدير السكن' : m.includes('already registered') ? 'الرقم مسجل من قبل، سجل دخول' : /least \d+/.test(m) ? 'كلمة السر لازم 8 أحرف على الأقل' : m.includes('rate limit') ? 'محاولات كثيرة، جرب بعد شوي' : m);
+      setErr(/banned/i.test(m) ? 'هالرقم موقوف من إدارة التطبيق' : m.includes('Invalid login') ? 'رقم الهاتف أو كلمة السر غير صحيحة' : m.includes('not confirmed') ? 'الحساب غير مفعّل بعد، تواصل مع مدير السكن' : m.includes('already registered') ? 'الرقم مسجل من قبل، سجل دخول' : /least \d+/.test(m) ? 'كلمة السر لازم 8 أحرف على الأقل' : m.includes('rate limit') ? 'محاولات كثيرة، جرب بعد شوي' : m);
     } else if (mode === 'signup' && !data.session) setMsg('تم إنشاء الحساب لكنه يحتاج تفعيل من إعدادات التطبيق. تواصل مع مدير السكن.');
   }
   return (

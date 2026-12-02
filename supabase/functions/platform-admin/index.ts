@@ -81,7 +81,8 @@ Deno.serve(async (req) => {
     if (action === "ban") {
       const uid = String(body.user_id || "");
       if (!uid || uid === user.id) return json({ error: "bad user" }, 400);
-      const { error } = await admin.auth.admin.updateUserById(uid, { ban_duration: body.on ? BAN : "none" });
+      const { data: { user: u } } = await admin.auth.admin.getUserById(uid);
+      const { error } = await admin.auth.admin.updateUserById(uid, { ban_duration: body.on ? BAN : "none", user_metadata: { ...(u?.user_metadata || {}), blocked: !!body.on } });
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
     }
@@ -91,14 +92,8 @@ Deno.serve(async (req) => {
       return json({ ok: true, files });
     }
 
-    if (action === "delete_user") {
-      const uid = String(body.user_id || "");
-      if (!uid || uid === user.id) return json({ error: "bad user" }, 400);
-      // 1) houses this person created go completely
-      const { data: owned } = await admin.from("houses").select("id").eq("created_by", uid);
-      let files = 0;
-      for (const h of owned || []) files += await deleteHouse(h.id);
-
+    // Removes everything a person left in houses (not houses they created) and their files.
+    const wipeUser = async (uid: string) => {
       // 2) everything they left in other houses (and their files)
       const paths: (string | null)[] = [];
       const grab = async (t: string, col: string, filter: (q: any) => any) => {
@@ -147,12 +142,47 @@ Deno.serve(async (req) => {
       await N("houses", "rent_collector");
       await D("push_subscriptions", (q) => q.eq("user_id", uid));
       await D("members", (q) => q.eq("user_id", uid));
-      files += await removeFiles(paths);
+      return removeFiles(paths);
+    };
+    // Keep the login but banned, so the number stays taken and can't sign up again.
+    const blockLogin = async (uid: string) => {
+      const { data: { user: u } } = await admin.auth.admin.getUserById(uid);
+      const { error } = await admin.auth.admin.updateUserById(uid, { ban_duration: BAN, user_metadata: { ...(u?.user_metadata || {}), blocked: true } });
+      if (error) throw new Error(error.message);
+    };
 
-      // 3) the login itself
+    if (action === "delete_user") {
+      const uid = String(body.user_id || "");
+      if (!uid || uid === user.id) return json({ error: "bad user" }, 400);
+      // houses this person created go completely
+      const { data: owned } = await admin.from("houses").select("id").eq("created_by", uid);
+      let files = 0;
+      for (const h of owned || []) files += await deleteHouse(h.id);
+      files += await wipeUser(uid);
+      if (body.block) { await blockLogin(uid); return json({ ok: true, houses: (owned || []).length, files, blocked: true }); }
       const { error } = await admin.auth.admin.deleteUser(uid);
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true, houses: (owned || []).length, files });
+    }
+
+    // Ban a whole house: every member can't sign in, and their numbers stay taken.
+    // With delete: the house and all its data go too (the banned logins stay).
+    if (action === "ban_house") {
+      const hid = String(body.house_id || "");
+      const { data: mems } = await admin.from("members").select("user_id").eq("house_id", hid);
+      const uids = [...new Set((mems || []).map((m: any) => m.user_id))].filter((id) => id !== user.id);
+      let files = 0;
+      if (body.on && body.delete) {
+        files += await deleteHouse(hid);
+      }
+      for (const uid of uids) {
+        if (body.on) await blockLogin(uid);
+        else {
+          const { data: { user: u } } = await admin.auth.admin.getUserById(uid);
+          await admin.auth.admin.updateUserById(uid, { ban_duration: "none", user_metadata: { ...(u?.user_metadata || {}), blocked: false } });
+        }
+      }
+      return json({ ok: true, users: uids.length, files });
     }
 
     return json({ error: "unknown action" }, 400);

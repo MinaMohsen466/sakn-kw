@@ -126,7 +126,8 @@ function Dashboard({ session }) {
       <br />ما يرجع.
     </>,
     type: u.phone, btn: 'احذف نهائياً',
-    go: () => run('del' + u.id, { action: 'delete_user', user_id: u.id }, (r) => `تم الحذف${r.houses ? ` مع ${r.houses} سكن` : ''}`),
+    check: { label: 'امنعه يسجّل بنفس الرقم مرة ثانية', on: true },
+    go: (block) => run('del' + u.id, { action: 'delete_user', user_id: u.id, block }, (r) => `تم الحذف${r.houses ? ` مع ${r.houses} سكن` : ''}${r.blocked ? '، والرقم محظور' : ''}`),
   });
   const delHouse = (h) => setConfirm({
     title: `حذف سكن "${h.name}"؟`,
@@ -134,6 +135,20 @@ function Dashboard({ session }) {
     type: h.name, btn: 'احذف السكن',
     go: () => run('house' + h.id, { action: 'delete_house', house_id: h.id }, () => `تم حذف "${h.name}"`),
   });
+
+  const banHouse = (h) => {
+    const ids = h.members.map((m) => m.user_id).filter((id) => id !== session.user.id);
+    const allBanned = ids.length > 0 && h.members.every((m) => m.banned || m.user_id === session.user.id);
+    if (allBanned) return run('bh' + h.id, { action: 'ban_house', house_id: h.id, on: false }, () => `تم فك الحظر عن أعضاء "${h.name}"`);
+    setConfirm({
+      title: `حظر سكن "${h.name}"؟`,
+      body: <>كل أعضائه ({ids.length}) ما بيقدرون يدخلون التطبيق، وأرقامهم تنحظر فما يقدرون يسجّلون فيها من جديد أو ينشئون السكن مرة ثانية.
+        {h.members.some((m) => view.users.find((u) => u.id === m.user_id)?.houses.length > 1) && <><br /><b className="o-red">انتبه: بعضهم في سكنات ثانية، والحظر يشملهم هناك بعد.</b></>}</>,
+      type: h.name, btn: 'احظر السكن',
+      check: { label: 'واحذف السكن بكل بياناته', on: false },
+      go: (del) => run('bh' + h.id, { action: 'ban_house', house_id: h.id, on: true, delete: del }, (r) => `تم حظر ${r.users} شخص${del ? ' وحذف السكن' : ''}`),
+    });
+  };
 
   const banned = view?.users.filter((u) => u.banned).length || 0;
   return (
@@ -164,6 +179,7 @@ function Dashboard({ session }) {
           <div className="o-seg">
             <button className={tab === 'houses' ? 'on' : ''} onClick={() => setTab('houses')}>السكنات</button>
             <button className={tab === 'users' ? 'on' : ''} onClick={() => setTab('users')}>الأشخاص</button>
+            <button className={tab === 'blocked' ? 'on' : ''} onClick={() => setTab('blocked')}>المحظورين{banned ? ` (${banned})` : ''}</button>
           </div>
           <input className="o-search" placeholder="بحث بالاسم أو الرقم أو السكن" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
@@ -180,7 +196,10 @@ function Dashboard({ session }) {
                     {h.creator?.phone && <> · <Phone p={h.creator.phone} /></>} · {fmt(h.created_at)}
                   </div>
                 </div>
-                <button className="o-btn o-danger o-sm" disabled={!!busy} onClick={() => delHouse(h)}>حذف السكن</button>
+                <div className="o-acts">
+                  <button className="o-btn o-warn o-sm" disabled={!!busy} onClick={() => banHouse(h)}>{busy === 'bh' + h.id ? '...' : h.members.length && h.members.every((m) => m.banned || m.user_id === session.user.id) ? 'فك حظر السكن' : 'حظر السكن'}</button>
+                  <button className="o-btn o-danger o-sm" disabled={!!busy} onClick={() => delHouse(h)}>حذف السكن</button>
+                </div>
               </div>
               <table className="o-tbl">
                 <thead><tr><th>الاسم</th><th>الرقم</th><th>الدور</th><th>انضم</th></tr></thead>
@@ -203,9 +222,10 @@ function Dashboard({ session }) {
           ))}
         </div>}
 
-        {tab === 'users' && <div className="o-list">
-          {!users.length && <div className="o-card o-muted">ما في أحد</div>}
-          {users.map((u) => (
+        {(tab === 'users' || tab === 'blocked') && <div className="o-list">
+          {tab === 'blocked' && <div className="o-muted">المحظور ما يقدر يدخل، ورقمه ما ينقبل في تسجيل جديد. فك الحظر يرجّع له الدخول.</div>}
+          {!(tab === 'blocked' ? users.filter((u) => u.banned) : users).length && <div className="o-card o-muted">{tab === 'blocked' ? 'ما في أحد محظور' : 'ما في أحد'}</div>}
+          {(tab === 'blocked' ? users.filter((u) => u.banned) : users).map((u) => (
             <div className={'o-card' + (u.banned ? ' o-banned' : '')} key={u.id}>
               <div className="o-row o-wrap">
                 <div className="o-grow">
@@ -221,7 +241,7 @@ function Dashboard({ session }) {
                 </div>
               </div>
               <div className="o-tags">
-                {!u.houses.length && <span className="o-muted">مو في أي سكن</span>}
+                {!u.houses.length && <span className="o-muted">{u.banned ? 'بياناته محذوفة، والرقم محظور' : 'مو في أي سكن'}</span>}
                 {u.houses.map((h) => (
                   <span className="o-tag" key={h.id}>
                     {h.name} · {h.role === 'owner' ? 'أدمن (أنشأه)' : ROLE[h.role] || h.role}{h.pending ? ' · ينتظر' : !h.active ? ' · طلع' : ''}
@@ -245,8 +265,9 @@ function Phone({ p }) {
   return <a className="o-phone" dir="ltr" href={`tel:+${p}`}>+{p}</a>;
 }
 
-function Confirm({ title, body, type, btn, go, busy, onClose }) {
+function Confirm({ title, body, type, btn, check, go, busy, onClose }) {
   const [txt, setTxt] = useState('');
+  const [on, setOn] = useState(!!check?.on);
   const ok = !type || txt.trim() === String(type).trim();
   return (
     <div className="o-modal" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
@@ -254,7 +275,8 @@ function Confirm({ title, body, type, btn, go, busy, onClose }) {
         <h1>{title}</h1>
         <p>{body}</p>
         {type && <label><span>للتأكيد اكتب <b dir="auto">{type}</b></span><input dir="auto" value={txt} onChange={(e) => setTxt(e.target.value)} autoFocus /></label>}
-        <button className="o-btn o-danger" disabled={!ok || busy} onClick={go}>{busy ? '...' : btn}</button>
+        {check && <label className="o-check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />{check.label}</label>}
+        <button className="o-btn o-danger" disabled={!ok || busy} onClick={() => go(on)}>{busy ? '...' : btn}</button>
         <button className="o-btn o-ghost" disabled={busy} onClick={onClose}>إلغاء</button>
       </div>
     </div>
