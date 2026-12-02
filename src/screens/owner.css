@@ -57,11 +57,37 @@
 .o-modal .o-card{background:#fff}
 .o-modal p{font-size:14.5px;line-height:1.7}
 .o-toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--g8);color:#fff;padding:10px 18px;border-radius:14px;font-weight:600;font-size:14px;box-shadow:0 10px 30px rgba(8,42,32,.3);z-index:60;max-width:calc(100% - 32px)}
+.o-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px;align-items:start}
+.o-grid>.o-muted{grid-column:1/-1}
+.o-app .o-card{min-width:0;overflow-wrap:anywhere}
+.o-mems{margin:12px 0;display:flex;flex-direction:column}
+.o-mem{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.o-mem-n{flex:1 1 120px;font-weight:700;min-width:0}
+.o-mem-r{display:flex;flex-wrap:wrap;gap:4px}
+.o-mem-r .o-pill{margin:0}
+.o-acts-end{justify-content:flex-end;flex-wrap:wrap}
+.o-group{padding:0;overflow:hidden}
+.o-group-h{width:100%;display:flex;align-items:center;gap:10px;padding:14px 16px;text-align:right}
+.o-group-h .o-t{display:block}
+.o-chev{font-size:24px;line-height:1;color:var(--muted);transition:transform .2s;transform:rotate(0deg)}
+.o-chev.on{transform:rotate(-90deg)}
+.o-group-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:10px;padding:0 12px 12px}
+.o-person{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:16px;background:rgba(14,59,46,.04);min-width:0}
+.o-grid .o-card>.o-person{background:none;padding:0}
+.o-person .o-acts{margin-top:4px}
+.o-person.o-banned{background:rgba(252,229,230,.7)}
+.o-grid .o-card>.o-person.o-banned{background:none}
+.o-hdr{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 @media (max-width:620px){
-  .o-tbl th:nth-child(4),.o-tbl td:nth-child(4){display:none}
+  .o-app{padding:0 12px 32px;gap:12px}
+  .o-hdr{margin:0 -12px}
+  .o-hdr h1{font-size:20px}
+  .o-bar{flex-direction:column;align-items:stretch}
+  .o-seg{width:100%}
+  .o-seg button{flex:1;padding:8px 6px;font-size:13.5px}
+  .o-search{min-width:0;width:100%}
+  .o-stat b{font-size:24px}
   .o-acts{width:100%}
   .o-acts .o-btn{flex:1}
 }
-.o-login-box label.o-check{flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14.5px}
-.o-check input{width:20px;height:20px;accent-color:var(--g7)}
-.o-seg button{padding:8px 14px}
+@media (min-width:1200px){.o-app{max-width:1160px}}
