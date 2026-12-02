@@ -21,7 +21,7 @@ export function DaySheet({ onClose }) {
     if (house.show_chores) Promise.all([
       supabase.from('chores').select('*').eq('house_id', house.id).eq('active', true).order('created_at'),
       supabase.from('chore_done').select('*').eq('house_id', house.id).eq('due_date', isoDate(new Date())),
-    ]).then(([c, d]) => setChores((c.data || []).map((x) => ({ c: x, who: turnOn(x, new Date()), d: doneOn(d.data || [], x, new Date()) })).filter((x) => x.who)));
+    ]).then(([c, d]) => setChores((c.data || []).map((x) => ({ c: x, who: turnOn(x, new Date()), d: doneOn(d.data || [], x, new Date()) })).filter((x) => x.who.length)));
   }, [house.id]);
 
   // time left in the day
@@ -61,7 +61,7 @@ export function DaySheet({ onClose }) {
       if (n) todo.push({ icon: 'check', t: `${n === 1 ? 'دفعة' : n + ' دفعات'} تنتظر تأكيدك`, s: 'افتح التسويات وراجع الإيصالات', to: '/settle' });
     });
   }
-  chores.filter((x) => x.who === me.user_id && !x.d).forEach((x) => todo.push({ icon: x.c.icon, t: `دورك اليوم: ${x.c.name}`, s: 'لما تخلّص اضغط خلّصت', to: '/chores' }));
+  chores.filter((x) => x.who.includes(me.user_id) && !x.d).forEach((x) => todo.push({ icon: x.c.icon, t: `دورك اليوم: ${x.c.name}`, s: 'لما تخلّص اضغط خلّصت', to: '/chores' }));
   const joins = isAdmin ? members.filter((m) => m.pending) : [];
   if (joins.length) todo.push({ icon: 'users', t: `${joins.length === 1 ? 'طلب انضمام' : joins.length + ' طلبات انضمام'}`, s: joins.length === 1 ? `${joins[0].display_name} يبي ينضم للسكن` : 'وافق أو ارفض من صفحة الأعضاء', to: '/members' });
 
@@ -117,8 +117,8 @@ export function DaySheet({ onClose }) {
           <button className="card day-today" style={{ padding: '4px 14px' }} onClick={() => open('/chores')}>
             {chores.map(({ c, who, d }) => (
               <div className="li" key={c.id}>
-                <span className={'ico' + (who === me.user_id && !d ? ' hl' : '')}><Icon n={c.icon} /></span>
-                <div className="grow"><div className="t">{c.name}</div><div className="s">{d ? `خلّصها ${nameOf(d.user_id)} ✓` : who === me.user_id ? 'دورك اليوم' : `الدور على ${nameOf(who)}`}</div></div>
+                <span className={'ico' + (who.includes(me.user_id) && !d ? ' hl' : '')}><Icon n={c.icon} /></span>
+                <div className="grow"><div className="t">{c.name}</div><div className="s">{d ? `خلّصها ${nameOf(d.user_id)} ✓` : who.includes(me.user_id) ? 'دورك اليوم' : `الدور على ${who.map((u) => nameOf(u)).join(' و')}`}</div></div>
               </div>
             ))}
           </button>

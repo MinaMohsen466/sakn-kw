@@ -20,6 +20,7 @@ import Waiting from './screens/Waiting';
 import Admin from './screens/Admin';
 import Chores from './screens/Chores';
 import { PullToRefresh } from './lib/pull';
+import { ChorePopup } from './lib/chorepop';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
 import { refreshPush } from './lib/push';
@@ -164,6 +165,7 @@ export default function App() {
           <Screen key={route} />
         </PullToRefresh>
         <Dialogs />
+        <ChorePopup />
         {nav && (
           <nav className="nav">
             {NAV.filter(([p]) => p !== '/add' || ctx.can('add_expense')).map(([p, i, l]) => p === '/add'
