@@ -89,6 +89,12 @@ export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,
   rpc: async (fn, a) => {
+    if (fn === 'pet_off') {
+      const h = db.houses.find((x) => x.id === a.p_house), uid = session.user.id;
+      if (a.p_off && h.pets_mode === 'each') { db.pets = db.pets.filter((p) => !(p.owner === uid)); db.pets.forEach((p) => { if (p.visiting === uid) p.visiting = null; if (p.visit_req === uid) p.visit_req = null; }); localStorage.setItem('mockPets', JSON.stringify(db.pets)); }
+      db.members.find((m) => m.user_id === uid).pet_off = a.p_off && h.pets_mode === 'house';
+      return { data: null, error: null };
+    }
     if (fn === 'pet_action') {
       const p = db.pets.find((x) => x.id === a.p_pet), now = new Date().toISOString(); let note = 'تمام', other = null;
       if (a.p_kind === 'feed') { p.fed_at = now; note = 'أكلت وشبعت'; } else if (a.p_kind === 'play') { p.played_at = now; note = 'لعبت وانبسطت'; }

@@ -8,7 +8,7 @@ import { Cat, CatFace, COLORS, mood, moodOf, myPet, petAction, sleeping, stats, 
 
 // My cat (or the house cat): care, clothes, visits.
 export default function Pet() {
-  const { house, me, nameOf, active, isOwner } = useHouse();
+  const { house, me, nameOf, active, isOwner, reload: reloadHouse } = useHouse();
   const [pets, reload] = usePets(house);
   const [events, setEvents] = useState([]);
   const [closet, setCloset] = useState(false);
@@ -25,8 +25,27 @@ export default function Pet() {
   );
   if (!pets) return <><Header title="القطط" icon="paw" onBack={() => history.back()} /><div className="content"><div className="card empty">…</div></div></>;
 
+  // drop the cat for me: "each" = un-adopt (deleted), "house" = hide the shared cat just for me
+  async function setOff(off, p) {
+    if (off && !await ask(house.pets_mode === 'house'
+      ? `تخفي ${p ? p.name : 'القطّة'} عندك؟ ما راح تشوفها في الرئيسية ولا تقدر تهتم فيها، وباقي السكن يشوفونها عادي. تقدر ترجعها من هنا بأي وقت.`
+      : `تلغي تبنّي ${p.name}؟ بتختفي نهائياً وتنمسح أخبارها، وأي قطّة عندك زيارة ترجع لبيتها. تقدر تتبنّى قطّة جديدة بعدين.`, { danger: true, ok: house.pets_mode === 'house' ? 'أخفيها' : 'ألغِ التبنّي' })) return;
+    setBusy('off');
+    const { error } = await supabase.rpc('pet_off', { p_house: house.id, p_off: off });
+    setBusy('');
+    if (error) { notify('ما قدرنا نكمّل، جرّب مرة ثانية'); return; }
+    if (off && house.pets_mode === 'each') notify(`تم. ${p.name} ما عادت قطّتك`);
+    await Promise.all([reload(), reloadHouse()]);
+  }
+
+  const offHere = house.pets_mode === 'house' && me.pet_off;
+  if (offHere) return <><Header title="القطط" icon="paw" onBack={() => history.back()} />
+    <div className="content"><div className="card empty"><Icon n="eye" /><div>قطّة السكن مخفية عندك.<br />ما تطلع لك في الرئيسية، وباقي السكن يشوفونها عادي.</div>
+      <button className="btn l" style={{ marginTop: 12 }} disabled={!!busy} onClick={() => setOff(false)}><Icon n="paw" />رجّع القطّة</button></div></div></>;
+
   const pet = myPet(house, pets, me.user_id);
-  if (!pet) return <><Header title="تبنّى قطّتك" icon="paw" onBack={() => history.back()} /><div className="content"><Adopt house={house} me={me} onDone={reload} /></div></>;
+  if (!pet) return <><Header title="تبنّى قطّتك" icon="paw" onBack={() => history.back()} /><div className="content"><Adopt house={house} me={me} onDone={reload} />
+    {house.pets_mode === 'house' && <button className="btn o pet-off" disabled={!!busy} onClick={() => setOff(true)}><Icon n="eye" />ما أبي قطّة، خفّها عني</button>}</div></>;
 
   const petName = (id) => pets.find((x) => x.id === id)?.name || '';
   const guests = pets.filter((x) => x.visiting === me.user_id && x.id !== pet.id);
@@ -127,6 +146,10 @@ export default function Pet() {
             ))}
           </div>
         </>}
+
+        <button className="btn o pet-off" disabled={!!busy} onClick={() => setOff(true, pet)}>
+          <Icon n={house.pets_mode === 'house' ? 'eye' : 'trash'} />{house.pets_mode === 'house' ? 'أخفِ القطّة عندي' : `إلغاء تبنّي ${pet.name}`}
+        </button>
       </div>
       {closet && <Closet pet={pet} onClose={() => setCloset(false)} onSaved={reload} />}
     </>
