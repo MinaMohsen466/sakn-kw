@@ -265,3 +265,6 @@ html,body{overscroll-behavior-y:contain}
 .chore-week td{text-align:center;padding:7px 2px;border-radius:9px;background:rgba(14,59,46,.04);font-weight:700;color:var(--g8);white-space:nowrap}
 .chore-week td.now{background:rgba(14,59,46,.09)}.chore-week td.me{background:linear-gradient(145deg,#D8FF85,#A8E04A);color:var(--g9)}.chore-week td.ok{color:var(--g6)}
 .ic.sm{width:34px;height:34px}
+.drag-row{transition:background .15s;border-radius:12px}.drag-row.dragging{background:rgba(168,224,74,.25);box-shadow:0 6px 16px rgba(14,59,46,.12)}
+.grip{font-size:24px;color:var(--muted);padding:6px 10px;touch-action:none;cursor:grab;user-select:none;line-height:1}
+.drag-n{width:18px;text-align:center;font-weight:800;color:var(--g6);font-size:13px}

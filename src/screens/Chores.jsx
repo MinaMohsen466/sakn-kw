@@ -97,7 +97,7 @@ export default function Chores() {
             {chores.map((c) => (
               <button className="li" key={c.id} style={{ width: '100%', textAlign: 'right' }} onClick={() => setEdit(c)}>
                 <span className="ico"><Icon n={c.icon} /></span>
-                <div className="grow"><div className="t">{c.name}</div><div className="s">{c.days.length === 7 ? 'كل يوم' : c.days.map((x) => DAYS_SHORT[x]).join('، ')} · {c.members.length} أعضاء بالدور</div></div>
+                <div className="grow"><div className="t">{c.name}</div><div className="s">{c.days.length === 7 ? 'كل يوم' : c.days.map((x) => DAYS_SHORT[x]).join('، ')} · {c.rotate === 'week' ? 'شخص كل أسبوع' : 'بالدور كل مرة'} · {c.members.length} أعضاء</div></div>
                 <Icon n="edit" />
               </button>
             ))}
@@ -115,6 +115,8 @@ function ChoreSheet({ c, active, onClose, onDone }) {
   const [name, setName] = useState(c.name || '');
   const [icon, setIcon] = useState(c.icon || 'broom');
   const [days, setDays] = useState(c.days || [0, 1, 2, 3, 4, 5, 6]);
+  const [rotate, setRotate] = useState(c.rotate || 'day');
+  const [drag, setDrag] = useState(null); // index being dragged
   const [order, setOrder] = useState(() => {
     const ids = active.map((m) => m.user_id);
     const chosen = (c.members || ids).filter((u) => ids.includes(u));
@@ -122,7 +124,17 @@ function ChoreSheet({ c, active, onClose, onDone }) {
   });
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const { memberOf } = useHouse();
-  const move = (i, d) => setOrder((l) => { const n = [...l]; const j = i + d; if (j < 0 || j >= n.length) return l; [n[i], n[j]] = [n[j], n[i]]; return n; });
+  // drag a row by its grip: whichever row is under the finger takes its place
+  const dragTo = (from, to) => setOrder((l) => { if (to === from || to < 0 || to >= l.length) return l; const n = [...l]; const [x] = n.splice(from, 1); n.splice(to, 0, x); return n; });
+  const grip = (i) => ({
+    onPointerDown: (e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDrag(i); navigator.vibrate?.(10); },
+    onPointerMove: (e) => {
+      if (drag === null) return;
+      const row = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.dataset?.idx !== undefined);
+      if (row) { const to = Number(row.dataset.idx); if (to !== drag) { dragTo(drag, to); setDrag(to); } }
+    },
+    onPointerUp: () => setDrag(null), onPointerCancel: () => setDrag(null),
+  });
 
   async function save() {
     setErr('');
@@ -132,7 +144,7 @@ function ChoreSheet({ c, active, onClose, onDone }) {
     if (!members.length) return setErr('اختر عضو واحد على الأقل');
     setBusy(true);
     // changing who or when restarts the rotation from today, so turns stay predictable
-    const row = { name: name.trim(), icon, days: [...days].sort(), members, start_date: isoDate(new Date()) };
+    const row = { name: name.trim(), icon, rotate, days: [...days].sort(), members, start_date: isoDate(new Date()) };
     const { error } = isNew ? await supabase.from('chores').insert({ ...row, house_id: house.id }) : await supabase.from('chores').update(row).eq('id', c.id);
     if (error) { setErr(error.message); setBusy(false); return; }
     onDone();
@@ -156,14 +168,21 @@ function ChoreSheet({ c, active, onClose, onDone }) {
           {DAYS_SHORT.map((d, i) => <button key={i} className={'chip' + (days.includes(i) ? ' on' : '')} onClick={() => setDays(days.includes(i) ? days.filter((x) => x !== i) : [...days, i])}>{d}</button>)}
         </div>
       </div>
-      <div><span className="lbl">الأعضاء بالدور (بالترتيب، أول واحد يبدأ اليوم)</span>
+      <div><span className="lbl">الدور يتغيّر</span>
+        <div className="seg">
+          <button className={rotate === 'day' ? 'on' : ''} onClick={() => setRotate('day')}>كل مرة</button>
+          <button className={rotate === 'week' ? 'on' : ''} onClick={() => setRotate('week')}>كل أسبوع</button>
+        </div>
+        <div className="s" style={{ marginTop: 6 }}>{rotate === 'week' ? 'شخص واحد يسويها طول الأسبوع، والأسبوع اللي بعده اللي بعده' : 'كل يوم من أيام المهمة على شخص، بالترتيب'}</div>
+      </div>
+      <div><span className="lbl">الأعضاء بالدور ({rotate === 'week' ? 'أول واحد هذا الأسبوع' : 'أول واحد يبدأ اليوم'}) · اسحب ⠿ للترتيب</span>
         <div className="card" style={{ padding: '4px 12px' }}>
           {order.map((x, i) => (
-            <div className="li" key={x.u} style={{ opacity: x.on ? 1 : 0.45 }}>
+            <div className={'li drag-row' + (drag === i ? ' dragging' : '')} key={x.u} data-idx={i} style={{ opacity: x.on ? 1 : 0.45 }}>
+              <span className="drag-n">{x.on ? order.slice(0, i + 1).filter((y) => y.on).length : ''}</span>
               <input type="checkbox" className="chk" checked={x.on} onChange={(e) => setOrder((l) => l.map((y) => y.u === x.u ? { ...y, on: e.target.checked } : y))} />
               <div className="grow"><Avatar m={memberOf(x.u)} /></div>
-              <button className="ic icl sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label="فوق"><Icon n="chevR" style={{ transform: 'rotate(90deg)' }} /></button>
-              <button className="ic icl sm" onClick={() => move(i, 1)} disabled={i === order.length - 1} aria-label="تحت"><Icon n="chevR" style={{ transform: 'rotate(-90deg)' }} /></button>
+              <span className="grip" {...grip(i)} aria-label="اسحب للترتيب">⠿</span>
             </div>
           ))}
         </div>
