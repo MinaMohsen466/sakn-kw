@@ -90,7 +90,7 @@ export function PetBuddy() {
     return () => chat?.classList.remove('pet-point');
   }, [pointing]);
 
-  // when hidden it sits on top of the house name in the header and just watches
+  // when hidden it lies on top of the house name in the header and just watches
   useEffect(() => {
     if (!perched) return;
     const place = () => {
@@ -98,7 +98,7 @@ export function PetBuddy() {
       if (!el) return;
       let r = el.getBoundingClientRect();
       if (el.tagName !== 'SELECT' && el.firstChild) { const rg = document.createRange(); rg.selectNodeContents(el); const t = rg.getBoundingClientRect(); if (t.width) r = t; }
-      setPerchAt({ top: Math.round(r.top), left: Math.round(r.left - 20) });
+      setPerchAt({ top: Math.round(r.top + 3), left: Math.round(r.left - 48) });
     };
     place();
     const t = setTimeout(place, 300);
@@ -107,12 +107,44 @@ export function PetBuddy() {
     return () => { clearTimeout(t); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
   }, [perched]);
 
+  // climbing down: hop to a card below, slip, then jump to the bottom (real arcs, squash on landing)
+  const climbRef = useRef();
+  const [cpose, setCpose] = useState('loaf');
+  const [cfx, setCfx] = useState(''); // lookdown | oops
+  useEffect(() => {
+    if (!climb || !climbRef.current) return;
+    const { x0, y0, x1, y1, x2, y2, s0, h } = climb;
+    const T = 4300, f = [];
+    const k = (t, x, y, o = {}) => f.push({ offset: t / T, transform: `translate(${x}px,${y}px) translate(-50%,-100%) rotate(${o.r || 0}deg) scale(${(o.s || 1) * (o.sx || 1)},${(o.s || 1) * (o.sy || 1)})`, easing: o.e || 'ease-in-out' });
+    const sm = (s0 + 1) / 2;
+    k(0, x0, y0, { s: s0 }); k(800, x0, y0, { s: s0 }); k(950, x0, y0, { s: s0, sy: .9, sx: 1.06 });
+    k(1030, x0, y0, { s: s0, sy: .9, sx: 1.06, r: -3 }); k(1110, x0, y0, { s: s0, sy: .9, sx: 1.06, r: 3 }); k(1190, x0, y0, { s: s0, sy: .88, sx: 1.07, r: -2 }); k(1250, x0, y0, { s: s0, sy: .86, sx: 1.08 });
+    const jump = (t0, t1, ax, ay, bx, by, sa, sb, hop) => { for (let i = 1; i <= 8; i++) { const u = i / 8; k(t0 + (t1 - t0) * u, ax + (bx - ax) * u, ay + (by - ay) * u * u - 4 * hop * u * (1 - u), { s: sa + (sb - sa) * u, sy: 1.06 - .06 * u, sx: .96 + .04 * u, r: (bx > ax ? 6 : -6) * Math.sin(Math.PI * u), e: 'linear' }); } };
+    jump(1250, 1800, x0, y0, x1, y1, s0, sm, 28);
+    k(1880, x1, y1, { s: sm, sx: 1.18, sy: .8 }); k(1980, x1, y1, { s: sm, sx: .96, sy: 1.05 }); k(2080, x1, y1, { s: sm });
+    k(2180, x1 + 3, y1 + 5, { s: sm, r: 14, e: 'ease-out' }); k(2290, x1 - 2, y1 + 2, { s: sm, r: -10 }); k(2400, x1, y1, { s: sm, r: 5 }); k(2500, x1, y1, { s: sm });
+    k(2800, x1, y1, { s: sm }); k(2950, x1, y1, { s: sm, sy: .88, sx: 1.07 });
+    jump(2950, 3550, x1, y1, x2, y2, sm, 1, 20);
+    k(3630, x2, y2, { s: 1, sx: 1.2, sy: .78 }); k(3740, x2, y2, { s: 1, sx: .95, sy: 1.06 }); k(3860, x2, y2, { s: 1 });
+    k(T, x2, y2 + h * .52, { s: 1, e: 'ease-in' });
+    const an = climbRef.current.animate(f, { duration: T, fill: 'forwards' });
+    const ts = [setTimeout(() => setCfx('lookdown'), 350), setTimeout(() => setCfx(''), 1150), setTimeout(() => setCpose('sit'), 1250),
+      setTimeout(() => setCfx('oops'), 2120), setTimeout(() => setCfx('lookdown'), 2550), setTimeout(() => setCfx(''), 2950)];
+    return () => { an.cancel(); ts.forEach(clearTimeout); };
+  }, [climb]);
+
+  // taps: one tap = playing with it, several quick taps = hitting it; long press = options
+  const press = useRef({});
+  const taps = useRef([]);
+  const [react, setReact] = useState(null); // {k:'play'|'angry', t, n}
+  const [menuAt, setMenuAt] = useState(null);
+
   if (!pet || away) return null;
   const s = stats(pet);
   const asleep = sleeping(pet);
-  const bubble = msgs > 0 ? { t: `عندك ${msgs} ${msgs > 2 && msgs < 11 ? 'رسائل' : 'رسالة'} جديدة 💬`, s: 'اضغط عليّ وأوديك', to: '/chat' }
-    : s.food < 30 ? { t: 'جوعانة! 🥺', s: 'اضغط وأكّلني', to: '/pet' }
-    : s.clean < 25 ? { t: 'أبي أتنظف 🛁', s: 'اضغط عليّ', to: '/pet' } : null;
+  const bubble = msgs > 0 ? { t: `عندك ${msgs} ${msgs > 2 && msgs < 11 ? 'رسائل' : 'رسالة'} جديدة 💬`, s: 'اضغط هنا وأوديك', to: '/chat' }
+    : s.food < 30 ? { t: 'جوعانة! 🥺', s: 'اضغط هنا وأكّلني', to: '/pet' }
+    : s.clean < 25 ? { t: 'أبي أتنظف 🛁', s: 'اضغط هنا', to: '/pet' } : null;
   const tidy = (msg) => { setMess(false); setFound(msg); setTimeout(() => setFound(''), 2500); };
 
   if (mess && hideIn) return <>
@@ -131,64 +163,117 @@ export function PetBuddy() {
   </>;
 
   const ghost = pet.style === 'ghost';
-  const PW = ghost ? 58 : 64; // size on the name
+  const PW = 74; // loaf width on the name
   const LW = ghost ? 96 : 112; // size at the bottom
-  const hide = () => { setMenu(false); localStorage.setItem(perchKey, '1'); setPerched(true); };
+  const PLAY = ['ميااو 😺', 'هههه تدغدغني 😹', 'العب معي!', 'بررر 💚', 'مرة ثانية!'];
+  const ANGRY = ['😾 لا تضربني!', 'خلاص عاد! 💢', 'زعلت منك 😤', 'ششش! 🙀'];
+  const onDown = (e) => {
+    const el = e.currentTarget;
+    press.current = { long: false, t: setTimeout(() => { press.current.long = true; navigator.vibrate?.(15); const r = el.getBoundingClientRect(); setMenuAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); setMenu(true); }, 500) };
+  };
+  const onUp = () => {
+    clearTimeout(press.current.t);
+    if (press.current.long || menu) return;
+    const now = Date.now();
+    taps.current = [...taps.current.filter((t) => now - t < 2200), now];
+    if (taps.current.length >= 3) {
+      taps.current = [];
+      setReact({ k: 'angry', t: ANGRY[Math.floor(Math.random() * ANGRY.length)], n: now });
+      setTimeout(() => { setReact(null); setLeaving(true); setTimeout(() => { const o = ['side', 'side-r', 'nap'].filter((x) => x !== spotRef.current)[Math.floor(Math.random() * 2)]; setLeaving(false); spotRef.current = o; setSpot(o); setY(Math.round(28 + Math.random() * 30)); }, 1000); }, 2300);
+    } else {
+      setReact({ k: 'play', t: PLAY[Math.floor(Math.random() * PLAY.length)], n: now });
+      setTimeout(() => setReact((r) => (r && r.n === now ? null : r)), 1500);
+    }
+  };
+  const onCancel = () => clearTimeout(press.current.t);
+  const hide = () => {
+    setMenu(false);
+    setLeaving(true);
+    setTimeout(() => { localStorage.setItem(perchKey, '1'); setLeaving(false); setPerched(true); }, 1000);
+  };
   const comeDown = () => {
     if (!perchAt) return;
-    const h = document.querySelector('.pet-perch')?.offsetHeight || PW * 0.6;
+    const W = Math.min(window.innerWidth, 480), off = (window.innerWidth - W) / 2;
     const sab = parseFloat(getComputedStyle(document.querySelector('.nav') || document.body).paddingBottom) || 0;
-    const dy = Math.round(window.innerHeight - 56 - sab - perchAt.top - h * 0.16);
+    const s0 = PW / LW;
+    const hLoaf = LW * 250 / 220 * s0;
+    const x0 = perchAt.left + PW / 2, y0 = perchAt.top + hLoaf * 0.24;
+    const H = window.innerHeight;
+    const card = [...document.querySelectorAll('.content > .card, .content > .hero')].map((c) => c.getBoundingClientRect()).find((r) => r.top > H * 0.3 && r.top < H * 0.62);
+    const y1 = card ? card.top + 2 : H * 0.48;
+    const x1 = off + W * 0.42;
+    const fx = Math.max(8, Math.min(W - LW - 8, Math.round(x1 - off - 60 - LW / 2)));
+    const x2 = off + fx + LW / 2, y2 = H - 56 - sab;
+    const h = LW * 240 / 200;
     localStorage.removeItem(perchKey);
-    setClimb({ ...perchAt, dy });
+    setCpose('loaf'); setCfx('');
+    setClimb({ x0, y0, x1, y1, x2, y2, s0, h });
     setPerched(false);
     setTimeout(() => {
-      const W = Math.min(window.innerWidth, 480);
-      setX(Math.max(8, Math.min(W - LW - 8, Math.round(perchAt.left - (window.innerWidth - W) / 2 - (LW - PW) / 2))));
+      setX(fx);
       landRef.current = true; setLanded(true);
       spotRef.current = 'peek'; setSpot('peek'); setLeaving(false);
       setClimb(null);
-    }, 3200);
+    }, 4300);
   };
 
   if (climb) return (
-    <div className="pet-climb" style={{ top: climb.top + 'px', left: climb.left + 'px', '--dy': climb.dy + 'px', '--sc': LW / PW }}>
-      <div className="pet-climb-b">
-        <Cat pet={pet} w={PW} pose="peek" happy />
-        <span className="pet-oops">😅</span>
-      </div>
+    <div ref={climbRef} className={'pet-climb ' + cfx}>
+      <Cat pet={pet} w={LW} pose={ghost ? 'sit' : cpose} tail={cpose === 'loaf' ? 'down' : undefined} />
+      {cfx === 'oops' && <span className="pet-oops">😅</span>}
     </div>
   );
 
   if (perched) return perchAt && (
     <div className="pet-perch" style={{ top: perchAt.top + 'px', left: perchAt.left + 'px' }}>
       <button className="pet-me" onClick={comeDown} aria-label={`نزّلي ${pet.name}`}>
-        <Cat pet={pet} w={PW} pose="peek" />
+        <Cat pet={pet} w={ghost ? 60 : PW} pose={ghost ? 'peek' : 'loaf'} tail="down" />
       </button>
     </div>
   );
 
-  const say = found ? <div className="pet-bubble">{found}</div> : bubble ? <button className="pet-bubble" onClick={() => go(bubble.to)}>{bubble.t}<small>{bubble.s}</small></button> : null;
+  const say = react ? <div className={'pet-bubble ' + react.k} key={react.n}>{react.t}</div>
+    : found ? <div className="pet-bubble">{found}</div> : bubble ? <button className="pet-bubble" onClick={() => go(bubble.to)}>{bubble.t}<small>{bubble.s}</small></button> : null;
   if (!spot) return null;
+  // options pop out of the cat in a small arc toward the middle of the screen
+  const opts = [
+    ...(bubble?.to === '/chat' ? [{ k: 'chat', l: 'الرسائل', do: () => go('/chat') }] : []),
+    { k: 'paw', l: 'إعداداتها', do: () => go('/pet') },
+    { k: 'eye', l: 'خبّيها', do: hide },
+  ];
+  let chips = [];
+  if (menu && menuAt) {
+    const cx = window.innerWidth / 2, cy = window.innerHeight * 0.45;
+    const base = Math.atan2(cy - menuAt.y, cx - menuAt.x), R = 84, step = 0.62;
+    chips = opts.map((o, i) => {
+      const a = base + (i - (opts.length - 1) / 2) * step;
+      let dx = Math.cos(a) * R, dy = Math.sin(a) * R;
+      const nx = Math.max(40, Math.min(window.innerWidth - 40, menuAt.x + dx)), ny = Math.max(40, Math.min(window.innerHeight - 90, menuAt.y + dy));
+      return { ...o, dx: nx - menuAt.x, dy: ny - menuAt.y, i };
+    });
+  }
+  const look = chips.length ? Math.max(-14, Math.min(14, chips.reduce((a, c) => a + c.dx, 0) / chips.length / 5)) : 0;
+  const lookUp = chips.length && chips.reduce((a, c) => a + c.dy, 0) / chips.length < 0;
   return (
     <>
-      <div key={spot} className={'pet-edge ' + spot + (leaving ? ' out' : '') + (landed ? ' landed' : '')} style={{ '--x': x + 'px', '--y': y + '%' }}>
+      <div key={spot} className={'pet-edge ' + spot + (leaving ? ' out' : '') + (landed ? ' landed' : '') + (menu ? ' looking' : '') + (react ? ' r-' + react.k : '')} style={{ '--x': x + 'px', '--y': y + '%', '--look': look + 'deg', '--lookY': lookUp ? '-5px' : '4px' }}>
         {!menu && say}
-        <button className="pet-me" onClick={() => setMenu(true)} aria-label={pet.name}>
-          {spot === 'nap' && !ghost
+        <button className="pet-me" onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onCancel} onPointerCancel={onCancel} onContextMenu={(e) => e.preventDefault()} aria-label={pet.name}>
+          {spot === 'nap' && !ghost && !react
             ? <Cat pet={pet} w={132} pose="loaf" closed />
-            : <Cat pet={pet} w={spot.startsWith('side') ? (ghost ? 110 : 124) : LW} pose="peek" happy={s.fun > 70} />}
+            : <Cat key={react?.n} pet={pet} w={spot.startsWith('side') ? (ghost ? 110 : 124) : LW} pose="peek" closed={react?.k === 'angry'} happy={react?.k === 'play' || s.fun > 70} />}
         </button>
-        {spot === 'nap' && <span className="pet-zz">z<small>z</small></span>}
+        {react?.k === 'play' && <span className="pet-hearts" key={'h' + react.n}><i>💚</i><i>💚</i><i>✨</i></span>}
+        {react?.k === 'angry' && <span className="pet-mad" key={'m' + react.n}>💢</span>}
+        {spot === 'nap' && !react && <span className="pet-zz">z<small>z</small></span>}
       </div>
       {menu && <>
         <button className="pet-menu-bg" aria-label="إغلاق" onClick={() => setMenu(false)} />
-        <div className="pet-menu">
-          <div className="pet-menu-h"><b>{pet.name}</b><span>{asleep ? 'نايمة 😴' : s.food < 30 ? 'جوعانة 🥺' : s.fun > 70 ? 'مستانسة 😺' : 'شنو تبي منها؟'}</span></div>
-          {bubble?.to === '/chat' && <button onClick={() => { setMenu(false); go('/chat'); }}><span className="pm-i"><Icon n="chat" /></span><span className="grow"><b>اقرأ الرسائل</b><small>{bubble.t}</small></span></button>}
-          <button onClick={() => { setMenu(false); go('/pet'); }}><span className="pm-i"><Icon n="paw" /></span><span className="grow"><b>إعداداتها</b><small>الأكل، اللعب، الملابس والزيارات</small></span></button>
-          <button onClick={hide}><span className="pm-i"><Icon n="eye" /></span><span className="grow"><b>خبّيها فوق</b><small>تقعد على اسم السكن وتراقب بس. اضغط عليها عشان تنزل</small></span></button>
-        </div>
+        {chips.map((c) => (
+          <button key={c.k} className="pet-chip" style={{ left: menuAt.x + 'px', top: menuAt.y + 'px', '--dx': c.dx + 'px', '--dy': c.dy + 'px', animationDelay: c.i * 70 + 'ms' }} onClick={() => { setMenu(false); c.do(); }}>
+            <span className="pm-i"><Icon n={c.k} /></span><span className="pc-l">{c.l}</span>
+          </button>
+        ))}
       </>}
     </>
   );

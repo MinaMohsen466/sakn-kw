@@ -41,11 +41,11 @@ export function mood(p) {
 }
 
 // a cat drawing; pose: sit | peek | loaf | box. Ghost cats always stand.
-export function Cat({ pet, w = 90, pose = 'sit', wave, happy, closed, mirror, className = '', style }) {
+export function Cat({ pet, w = 90, pose = 'sit', wave, happy, closed, mirror, tail, hold, className = '', style }) {
   const p = pet || {};
   const svg = p.style === 'ghost'
-    ? ghostCat({ w, wear: p.wear || [], hold: wave ? 'phone' : null, mirror, view: pose === 'peek' ? '30 0 140 130' : undefined })
-    : cuteCat(p.color || 'orange', { w, pose, wave, happy, closed, mirror, wear: p.wear || [] });
+    ? ghostCat({ w, wear: p.wear || [], hold: hold || (wave ? 'phone' : null), mirror, view: pose === 'peek' ? '30 0 140 130' : undefined })
+    : cuteCat(p.color || 'orange', { w, pose, wave, happy, closed, mirror, tail, wear: p.wear || [] });
   return <span className={'catart ' + className} style={{ display: 'inline-flex', lineHeight: 0, ...style }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 

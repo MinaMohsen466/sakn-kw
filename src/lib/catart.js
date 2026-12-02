@@ -103,9 +103,13 @@ export function cuteCat(key, o = {}) {
     has('dishdasha') ? `<path d="M100 128 C68 128 54 156 56 190 C57 214 70 228 100 228 C130 228 143 214 144 190 C146 156 132 128 100 128Z" fill="#FFFFFF" stroke="${L}" stroke-width="${sw}"/><path d="M100 136 v40" stroke="#C9CED6" stroke-width="2"/><circle cx="100" cy="146" r="2.5" fill="#C9CED6"/><circle cx="100" cy="158" r="2.5" fill="#C9CED6"/>` : '',
   ].join('') + ((has('hoodie') || has('dishdasha')) && pose === 'sit' ? `<path d="M70 230 C62 230 60 214 72 212 C82 211 88 218 86 226 C85 230 78 230 70 230Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/><path d="M130 230 C138 230 140 214 128 212 C118 211 112 218 114 226 C115 230 122 230 130 230Z" fill="${c.belly}" stroke="${L}" stroke-width="${sw}"/>` : '');
   const headT = pose === 'loaf' ? 'translate(28 22) scale(.82)' : pose === 'box' ? 'translate(10 -2)' : pose === 'peek' ? 'translate(0 20)' : '';
-  const order = pose === 'peek' ? `<g transform="${headT}">${head}${headWear}</g>${body}`
-    : pose === 'box' ? `<g transform="${headT}">${head}${headWear}</g>${body}`
-    : `${body}${bodyWear}<g transform="${headT}">${head}${headWear}</g>`;
+  const H = `<g class="cat-head"><g transform="${headT}">${head}${headWear}</g></g>`;
+  // tail hanging down over a ledge (loaf on a shelf)
+  const tailDown = pose === 'loaf' && o.tail === 'down' ? `<g class="cat-tail"><path d="M176 168 C184 190 178 214 186 236 C190 246 202 244 200 234 C194 214 198 188 190 166Z" fill="url(#${id}body)" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>${key !== 'calico' && key !== 'black' ? `<path d="M182 196 l10 -2 M184 214 l11 -1" stroke="${c.stripe}" stroke-width="3.5" stroke-linecap="round"/>` : ''}</g>` : '';
+  if (tailDown) vb = '0 0 220 250';
+  const order = pose === 'peek' ? `${H}${body}`
+    : pose === 'box' ? `${H}${body}`
+    : `${tailDown}${body}${bodyWear}${H}`;
   const [, , vw, vh] = vb.split(' ').map(Number); const w = o.w || 100, h = Math.round(w * vh / vw);
   return `<svg class="${o.cls || ''}" style="${o.style || ''}" width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${defs}<g ${o.mirror ? `transform="translate(${vw} 0) scale(-1 1)"` : ''}>${order}</g></svg>`;
 }
@@ -157,5 +161,5 @@ export function ghostCat(o = {}) {
    ${ghutra}${cap}`;
   const vb = o.view || '0 0 200 260', [, , vw, vh] = vb.split(' ').map(Number);
   const w = o.w || 120, h = Math.round(w * vh / vw);
-  return `<svg class="${o.cls || ''}" style="${o.style || ''}" width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg"><g ${o.mirror ? 'transform="translate(200 0) scale(-1 1)"' : ''}>${body}${head}</g></svg>`;
+  return `<svg class="${o.cls || ''}" style="${o.style || ''}" width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg"><g ${o.mirror ? 'transform="translate(200 0) scale(-1 1)"' : ''}>${body}<g class="cat-head">${head}</g></g></svg>`;
 }

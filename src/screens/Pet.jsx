@@ -14,6 +14,7 @@ export default function Pet() {
   const [closet, setCloset] = useState(false);
   const [busy, setBusy] = useState('');
   const [say, setSay] = useState('');
+  const [scene, setScene] = useState(null); // feed | play | bath | sleep, for a few seconds
   const loadEvents = () => supabase.from('pet_events').select('*').eq('house_id', house.id).order('created_at', { ascending: false }).limit(12).then(({ data }) => setEvents(data || []));
   useEffect(() => { if (house.pets_mode !== 'off') loadEvents(); }, [house.id, pets]);
 
@@ -34,6 +35,7 @@ export default function Pet() {
   const asleep = sleeping(pet);
 
   async function act(kind, target = pet, hostId) {
+    if (target === pet && ['feed', 'play', 'bath', 'sleep'].includes(kind)) { setScene({ k: kind, at: Date.now() }); setTimeout(() => setScene((x) => (x && Date.now() - x.at >= 5900 ? null : x)), 6000); }
     setBusy(kind + target.id);
     try { const note = await petAction(target, kind, hostId); setSay(`${target.name} ${note}`); await reload(); }
     catch (e) { notify(e.message === 'host has no cat' ? 'ما عنده قطّة بعد' : e.message); }
@@ -50,15 +52,12 @@ export default function Pet() {
         right={<button className="ic icl" onClick={() => setCloset(true)} aria-label="الدولاب"><PetIcon n="closet" size={26} /></button>} />
       <div className="content">
         <div className="pet-room">
-          <div className="pet-win" /><div className="pet-floor" /><div className="pet-rug" />
+          <div className="pet-win" /><div className="pet-floor" />
           {away ? (
             <div className="pet-away"><Icon n="door" /><b>{pet.name} في زيارة عند {nameOf(pet.visiting)}</b>
               <button className="btn l sm" disabled={!!busy} onClick={() => act('return')}><Icon n="home" />رجّعها البيت</button></div>
           ) : (
-            <div className="pet-stage">
-              {guests.map((g) => <Cat key={g.id} pet={g} w={96} mirror className="pet-cat" />)}
-              <Cat pet={pet} w={guests.length ? 96 : 120} pose={asleep ? 'loaf' : 'sit'} closed={asleep} happy={s.food > 70 && s.fun > 70} className="pet-cat bob" />
-            </div>
+            <Room pet={pet} guests={guests} asleep={asleep} s={s} scene={scene?.k} sceneAt={scene?.at} />
           )}
           {!away && <div className="pet-say">{say || mood(pet)}</div>}
         </div>
@@ -189,5 +188,47 @@ function Closet({ pet, onClose, onSaved }) {
         <button className="btn l" disabled={busy} onClick={save}><Icon n="check" />حفظ</button>
       </div>
     </Sheet>
+  );
+}
+
+// the room: bed, bowl and toy; the cat walks to each one for its action
+function Room({ pet, guests, asleep, s, scene, sceneAt }) {
+  const ghost = pet.style === 'ghost';
+  const fedRecently = pet.fed_at && Date.now() - new Date(pet.fed_at) < 3 * 36e5;
+  const [bowl, setBowl] = useState(fedRecently ? 'crumbs' : 'empty');
+  const [phase, setPhase] = useState('idle'); // walk -> do
+  useEffect(() => {
+    if (!scene) { setPhase('idle'); return; }
+    setPhase(scene === 'bath' ? 'do' : 'walk');
+    const t = [];
+    if (scene === 'feed') { t.push(setTimeout(() => setBowl('full'), 150)); t.push(setTimeout(() => setBowl('half'), 3400)); t.push(setTimeout(() => setBowl('crumbs'), 5000)); }
+    t.push(setTimeout(() => setPhase('do'), 1300));
+    return () => t.forEach(clearTimeout);
+  }, [sceneAt]);
+  const k = scene || (asleep ? 'sleep' : 'idle');
+  const inBed = k === 'sleep' && (phase === 'do' || !scene);
+  const doing = phase === 'do' || !scene;
+  const at = { idle: '44%', feed: '122px', play: '46%', bath: '44%', sleep: 'calc(100% - 82px)' }[k];
+  const w = guests.length ? 96 : ghost ? 104 : 116;
+  return (
+    <div className="pet-stage2">
+      <div className="pet-bed"><svg viewBox="0 0 150 70" width="150"><ellipse cx="75" cy="64" rx="70" ry="5" fill="#0E3B2E" opacity=".12"/><path d="M8 40 C8 14 142 14 142 40 L142 46 L8 46Z" fill="#145240"/><ellipse cx="75" cy="40" rx="60" ry="14" fill="#DDF5A8"/><ellipse cx="75" cy="38" rx="48" ry="9" fill="#C6F36B" opacity=".7"/></svg></div>
+      <div className={'pet-bowl ' + bowl}>
+        {scene === 'feed' && <div className="pet-kibbles">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ '--i': i }} />)}</div>}
+        <svg viewBox="0 0 70 34" width="70"><ellipse cx="35" cy="31" rx="32" ry="3" fill="#0E3B2E" opacity=".12"/>
+          <g className="food"><ellipse cx="35" cy="10" rx="25" ry="6" fill="#B9773E"/><circle cx="24" cy="8" r="3.4" fill="#8E5527"/><circle cx="33" cy="6" r="3.4" fill="#C98A4B"/><circle cx="42" cy="8" r="3.4" fill="#8E5527"/><circle cx="30" cy="11" r="3" fill="#A86A33"/><circle cx="46" cy="11" r="3" fill="#C98A4B"/></g>
+          <g className="crumbs"><circle cx="28" cy="11" r="2.2" fill="#8E5527"/><circle cx="40" cy="12" r="2" fill="#B9773E"/></g>
+          <path d="M5 10 h60 l-6 18 c-1 3 -3 4 -6 4 H17 c-3 0 -5 -1 -6 -4z" fill="#0E3B2E"/><ellipse cx="35" cy="10" rx="30" ry="6" fill="none" stroke="#1F6B52" stroke-width="3"/><path d="M28 21 a2 2 0 1 0 .1 0 M35 18.5 a1.6 1.6 0 1 0 .1 0 M42 21 a2 2 0 1 0 .1 0" fill="#C6F36B"/><circle cx="35" cy="24" r="3" fill="#C6F36B"/></svg>
+      </div>
+      {!ghost && <div className={'pet-ball' + (k === 'play' && doing ? ' roll' : '')}><svg viewBox="0 0 34 34" width="32"><circle cx="17" cy="17" r="15" fill="#C6F36B" stroke="#0E3B2E" stroke-width="2"/><path d="M4 12 C12 15 22 15 30 11 M5 23 C13 19 22 20 30 24" stroke="#0E3B2E" stroke-width="2" fill="none"/></svg></div>}
+      {guests.map((g, i) => <div key={g.id} className="pet-guest" style={{ left: 30 + i * 20 + '%' }}><Cat pet={g} w={92} mirror /></div>)}
+      <div className={'pet-actor ' + k + (doing ? ' doing' : ' walking') + (inBed ? ' inbed' : '')} style={{ left: guests.length ? '62%' : at }}>
+        {inBed && !ghost ? <Cat pet={pet} w={w * 0.95} pose="loaf" closed />
+          : <Cat pet={pet} w={w} pose="sit" closed={inBed} happy={k === 'play' || (s.food > 70 && s.fun > 70)} wave={k === 'play' && doing && !ghost} hold={ghost && k === 'play' && doing ? 'phone' : null} />}
+        {k === 'bath' && doing && <div className="pet-bubbles">{[0, 1, 2, 3, 4, 5, 6].map((i) => <i key={i} style={{ '--i': i }} />)}</div>}
+        {inBed && <span className="pet-zz">z<small>z</small></span>}
+      </div>
+      <div className="pet-bed front"><svg viewBox="0 0 150 70" width="150"><path d="M4 42 C4 30 146 30 146 42 L142 58 C140 64 132 66 124 66 H26 C18 66 10 64 8 58Z" fill="#1B6B52" stroke="#0E3B2E" stroke-width="2.4"/><path d="M14 46 C40 52 110 52 136 46" stroke="#C6F36B" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".8"/></svg></div>
+    </div>
   );
 }
