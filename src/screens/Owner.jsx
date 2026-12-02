@@ -26,12 +26,12 @@ const ERR = {
 };
 const tr = (m) => ERR[m] || m;
 
-export default function Owner({ session }) {
-  if (!session.user.user_metadata?.pw_set) return <SetPassword first />;
+export default function Owner({ session, recovery, onRecovered }) {
+  if (recovery || !session.user.user_metadata?.pw_set) return <SetPassword first recovery={recovery} onDone={onRecovered} />;
   return <Dashboard session={session} />;
 }
 
-function SetPassword({ first, onClose }) {
+function SetPassword({ first, recovery, onClose, onDone }) {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [err, setErr] = useState('');
@@ -46,11 +46,12 @@ function SetPassword({ first, onClose }) {
     if (error) return setErr(error.message);
     await sb.auth.refreshSession();
     onClose?.(true);
+    onDone?.();
   }
   const box = (
     <form className="o-card o-login-box" onSubmit={save}>
       <h1>{first ? 'اختر كلمة سر جديدة' : 'تغيير كلمة السر'}</h1>
-      {first && <p className="o-muted">أول دخول: غيّر كلمة السر المؤقتة بكلمة سر خاصة فيك.</p>}
+      {first && <p className="o-muted">{recovery ? 'اكتب كلمة السر الجديدة.' : 'أول دخول: غيّر كلمة السر المؤقتة بكلمة سر خاصة فيك.'}</p>}
       <label>كلمة السر الجديدة<input type="password" dir="ltr" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
       <label>أعدها<input type="password" dir="ltr" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></label>
       {err && <div className="o-err">{err}</div>}

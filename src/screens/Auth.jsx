@@ -20,6 +20,14 @@ export default function Auth() {
   const [show, setShow] = useState(false);
   const [typing, setTyping] = useState('tel'); // tap +965 to get a letters keyboard (owner email)
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  // owner only: reset link by email (members reset through their house admin)
+  async function forgot() {
+    setErr(''); setMsg(''); setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(OWNER_EMAIL, { redirectTo: location.origin + '/' });
+    setBusy(false);
+    if (error) setErr(error.message.includes('rate limit') || error.status === 429 ? 'طلبت رابط قبل شوي، جرّب بعد دقيقة' : error.message);
+    else setMsg('أرسلنا رابط تغيير كلمة السر لإيميلك. افتحه من نفس الجهاز.');
+  }
   async function submit(e) {
     e.preventDefault(); setErr(''); setMsg('');
     // the platform owner signs in here with their email instead of a phone number
@@ -63,7 +71,9 @@ export default function Auth() {
         {err && <div className="err">{err}</div>}
         {msg && <div className="banner pg">{msg}</div>}
         <button className="btn l" disabled={busy}>{busy ? '...' : mode === 'login' ? 'دخول' : 'إنشاء حساب'}</button>
-        {mode === 'login' && <div className="s" style={{ textAlign: 'center' }}>نسيت كلمة السر؟ <b style={{ color: 'var(--g7)' }}>تواصل مع مدير السكن</b></div>}
+        {mode === 'login' && <div className="s" style={{ textAlign: 'center' }}>نسيت كلمة السر؟ {phone.trim().toLowerCase() === OWNER_EMAIL
+          ? <button type="button" disabled={busy} onClick={forgot} style={{ color: 'var(--g7)', fontWeight: 700, textDecoration: 'underline' }}>أرسل رابط لإيميلك</button>
+          : <b style={{ color: 'var(--g7)' }}>تواصل مع مدير السكن</b>}</div>}
       </form>
       <div className="s" style={{ textAlign: 'center', marginTop: 18, padding: '0 20px' }}>وصلتك بيانات دخول من مدير السكن؟ ادخل فيها مباشرة</div>
     </div>
