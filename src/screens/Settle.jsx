@@ -12,7 +12,7 @@ import { notifySettle } from '../lib/push';
 // what they shared. Only the receiver can mark money as received. Anyone else records it
 // as waiting (with a transfer receipt, or as cash), and the receiver confirms it.
 export default function Settle() {
-  const { house, members, me, isAdmin, data, reload, nameOf, memberOf, phoneOf } = useHouse();
+  const { house, members, me, data, reload, nameOf, memberOf, phoneOf } = useHouse();
   const [pay, setPay] = useState(null); // transfer being recorded
   const transfers = useMemo(() => directTransfers(data.expenses, data.splits, data.settlements), [data]);
   const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
@@ -85,7 +85,7 @@ export default function Settle() {
                 <div className="row" style={{ gap: 6 }}>
                   {t.to === me.user_id && <WaButton phone={phoneOf(t.from)} label="تذكير" text={`هلا ${nameOf(t.from)} 👋\nتذكير بتسوية ${house.name}: عليك ${fmt(t.fils / 1000)} لي.\n${location.origin}/#/settle`} />}
                   {left > 0 && t.to === me.user_id && <button className="btn sm l" onClick={() => setPay({ ...t, left, received: true })}><Icon n="check" />استلمت</button>}
-                  {left > 0 && t.to !== me.user_id && (t.from === me.user_id || isAdmin) && <button className="btn sm l" onClick={() => setPay({ ...t, left })}><Icon n="check" />{t.from === me.user_id ? 'دفعت' : 'تسجيل دفع'}</button>}
+                  {left > 0 && t.from === me.user_id && <button className="btn sm l" onClick={() => setPay({ ...t, left })}><Icon n="check" />دفعت</button>}
                 </div>
               </div>
             </div>
@@ -141,7 +141,7 @@ function PaySheet({ t, onClose, onDone }) {
   }
 
   return (
-    <Sheet title={t.received ? `استلمت من ${nameOf(t.from)}` : t.from === me.user_id ? `دفعت إلى ${nameOf(t.to)}` : `${nameOf(t.from)} دفع إلى ${nameOf(t.to)}`} onClose={onClose}>
+    <Sheet title={t.received ? `استلمت من ${nameOf(t.from)}` : `دفعت إلى ${nameOf(t.to)}`} onClose={onClose}>
       <div className="card" style={{ textAlign: 'center', padding: 14 }}>
         <div className="lbl">المبلغ</div>
         <AmountInput value={amount} onChange={setAmount} />
