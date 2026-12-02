@@ -93,7 +93,7 @@ export const supabase = {
       const p = db.pets.find((x) => x.id === a.p_pet), now = new Date().toISOString(); let note = 'تمام', other = null;
       if (a.p_kind === 'feed') { p.fed_at = now; note = 'أكلت وشبعت'; } else if (a.p_kind === 'play') { p.played_at = now; note = 'لعبت وانبسطت'; }
       else if (a.p_kind === 'bath') { p.bathed_at = now; note = 'تنظفت وصارت تلمع'; } else if (a.p_kind === 'sleep') { p.slept_at = now; note = 'نامت'; }
-      else if (a.p_kind === 'visit') { p.visiting = a.p_host; note = 'راحت زيارة'; } else if (a.p_kind === 'return') { p.visiting = null; note = 'رجعت البيت'; }
+      else if (a.p_kind === 'visit') { p.visit_req = a.p_host; note = 'تبي تزور'; } else if (a.p_kind === 'accept') { p.visiting = p.visit_req; p.visit_req = null; note = 'راحت زيارة'; } else if (a.p_kind === 'decline' || a.p_kind === 'cancel') { p.visit_req = null; note = 'انرفضت زيارتها'; } else if (a.p_kind === 'return') { p.visiting = null; note = 'رجعت البيت'; }
       else { other = db.pets.find((x) => x.owner === p.visiting); note = { together: 'لعبوا بالكورة ساعة كاملة', fight: 'تهاوشوا على الكورة، وفاز ' + other.name, share: 'أكلوا سمك مع بعض', makeup: 'تصالحوا وصاروا أصحاب' }[a.p_kind]; }
       db.pet_events.unshift({ id: 'pe' + Date.now(), house_id: H, pet_id: p.id, other_pet: other?.id, actor: session.user.id, kind: a.p_kind, note, created_at: now });
       return { data: note, error: null };

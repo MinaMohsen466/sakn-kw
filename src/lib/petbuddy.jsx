@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useHouse, go } from '../App';
 import { Icon } from './ui';
-import { Cat, CatBack, myPet, stats, sleeping, usePets } from './pets';
+import { Cat, CatBack, CatFace, myPet, stats, sleeping, usePets } from './pets';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -164,18 +164,20 @@ export function PetBuddy() {
   if (!pet || away) return null;
   const s = stats(pet);
   const asleep = sleeping(pet);
+  const req = pets.find((x) => x.visit_req === me.user_id);
   const bubble = msgs > 0 ? { t: `عندك ${msgs} ${msgs > 2 && msgs < 11 ? 'رسائل' : 'رسالة'} جديدة 💬`, s: 'اضغط هنا وأوديك', to: '/chat' }
-    : s.food < 30 ? { t: 'جوعانة! 🥺', s: 'اضغط هنا وأكّلني', to: '/pet' }
-    : s.clean < 25 ? { t: 'أبي أتنظف 🛁', s: 'اضغط هنا', to: '/pet' } : null;
-  const tidy = (msg) => { setMess(false); setFound(msg); setTimeout(() => setFound(''), 2500); };
+    : req ? { t: `${req.name} تبي تزورك`, e: 'happy', face: req, s: 'اضغط هنا ووافق أو ارفض', to: '/pet' }
+    : s.food < 30 ? { t: 'جوعانة!', e: 'sad', s: 'اضغط هنا وأكّلني', to: '/pet' }
+    : s.clean < 25 ? { t: 'أبي أتنظف', e: 'oops', s: 'اضغط هنا', to: '/pet' } : null;
+  const tidy = (msg, e = 'happy') => { setMess(false); setFound([msg, e]); setTimeout(() => setFound(''), 2500); };
 
   if (mess && hideIn) return <>
     {createPortal(
-      <button className="pet-peek" onClick={() => tidy(`لقيتني! 😹 ${pet.name} رتّبت كل شي`)} aria-label="القطّة">
+      <button className="pet-peek" onClick={() => tidy(`لقيتني! ${pet.name} رتّبت كل شي`, 'laugh')} aria-label="القطّة">
         <Cat pet={pet} w={pet.style === 'ghost' ? 64 : 74} pose="peek" />
       </button>, hideIn)}
     <div className="pet-toast">
-      <b>🙈 {pet.name} بهدلت الشاشة وتخبّت!</b>
+      <b><CatFace pet={pet} expr="oops" size={24} />{pet.name} بهدلت الشاشة وتخبّت!</b>
       <span>لقيتها؟ اضغط عليها، أو خلّها ترتّب</span>
       <div className="row" style={{ gap: 8, marginTop: 10 }}>
         <button className="btn l sm" style={{ flex: 1 }} onClick={() => tidy(`${pet.name} رتّبت الشاشة ✨`)}><Icon n="sparkle" />رتّبي يا {pet.name}</button>
@@ -187,8 +189,8 @@ export function PetBuddy() {
   const ghost = pet.style === 'ghost';
   const PW = 74; // loaf width on the name
   const LW = ghost ? 96 : 112; // size at the bottom
-  const PLAY = ['ميااو 😺', 'هههه تدغدغني 😹', 'العب معي!', 'بررر 💚', 'مرة ثانية!'];
-  const ANGRY = ['😾 لا تضربني!', 'خلاص عاد! 💢', 'زعلت منك 😤', 'ششش! 🙀'];
+  const PLAY = [['ميااو', 'happy'], ['هههه تدغدغني', 'laugh'], ['العب معي!', 'happy'], ['بررر', 'love'], ['مرة ثانية!', 'laugh']];
+  const ANGRY = [['لا تضربني!', 'angry'], ['خلاص عاد!', 'angry'], ['زعلت منك', 'sad'], ['ششش!', 'shock']];
   const onDown = (e) => {
     const el = e.currentTarget;
     press.current = { long: false, t: setTimeout(() => { press.current.long = true; navigator.vibrate?.(15); const r = el.getBoundingClientRect(); setMenuAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); setMenu(true); }, 500) };
@@ -236,7 +238,7 @@ export function PetBuddy() {
       {ghost || cpose === 'sit' || cpose === 'loaf'
         ? <Cat pet={pet} w={LW} pose={ghost ? 'sit' : cpose} tail={cpose === 'loaf' ? 'down' : undefined} happy={cpose === 'sit'} />
         : <CatBack pet={pet} w={LW} step={cpose === 'b1' ? 1 : 0} look={cpose === 'look'} />}
-      {cfx === 'oops' && <span className="pet-oops">😅</span>}
+      {cfx === 'oops' && <span className="pet-oops"><CatFace pet={pet} expr="oops" size={30} /></span>}
     </div>
   );
 
@@ -248,8 +250,8 @@ export function PetBuddy() {
     </div>
   );
 
-  const say = react ? <div className={'pet-bubble ' + react.k} key={react.n}>{react.t}</div>
-    : found ? <div className="pet-bubble">{found}</div> : bubble ? <button className="pet-bubble" onClick={() => go(bubble.to)}>{bubble.t}<small>{bubble.s}</small></button> : null;
+  const say = react ? <div className={'pet-bubble ' + react.k} key={react.n}><CatFace pet={pet} expr={react.t[1]} />{react.t[0]}</div>
+    : found ? <div className="pet-bubble"><CatFace pet={pet} expr={found[1]} />{found[0]}</div> : bubble ? <button className="pet-bubble" onClick={() => go(bubble.to)}>{bubble.e && <CatFace pet={bubble.face || pet} expr={bubble.e} />}{bubble.t}<small>{bubble.s}</small></button> : null;
   if (!spot) return null;
   // options pop out of the cat in a small arc toward the middle of the screen
   const opts = [

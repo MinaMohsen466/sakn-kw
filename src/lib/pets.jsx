@@ -30,22 +30,32 @@ export function stats(p) {
   return { food: level(p.fed_at, 24), fun: level(p.played_at, 36), clean: level(p.bathed_at, 72) };
 }
 export const sleeping = (p) => p.slept_at && Date.now() - new Date(p.slept_at).getTime() < 2 * H;
-export function mood(p) {
-  if (sleeping(p)) return 'نايمة… خلّها ترتاح 😴';
+export function moodOf(p) {
+  if (sleeping(p)) return ['نايمة… خلّها ترتاح', 'sleepy'];
   const s = stats(p);
-  if (s.food < 30) return 'جوعانة! 🥺';
-  if (s.clean < 30) return 'تبي تتنظف 🛁';
-  if (s.fun < 30) return 'زهقانة، العب معها 🧶';
-  if (s.food > 70 && s.fun > 70) return 'مبسوطة ومرتاحة 😻';
-  return 'تمام 🐾';
+  if (s.food < 30) return ['جوعانة!', 'sad'];
+  if (s.clean < 30) return ['تبي تتنظف', 'oops'];
+  if (s.fun < 30) return ['زهقانة، العب معها', 'sad'];
+  if (s.food > 70 && s.fun > 70) return ['مبسوطة ومرتاحة', 'love'];
+  return ['تمام', 'happy'];
+}
+export const mood = (p) => moodOf(p)[0];
+
+// the cat's own face as an emoji: happy | laugh | love | sad | angry | shock | oops | sleepy
+export function CatFace({ pet, expr = 'happy', size = 22, className = '' }) {
+  const p = pet || {};
+  const svg = p.style === 'ghost'
+    ? ghostCat({ w: size, wear: p.wear || [], view: '36 12 128 124' })
+    : cuteCat(p.color || 'orange', { w: size, headOnly: true, expr, happy: expr === 'happy', wear: (p.wear || []).filter((k) => ['cap', 'crown', 'glasses', 'ghutra'].includes(k)) });
+  return <span className={'cat-face ' + className} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 // a cat drawing; pose: sit | peek | loaf | box. Ghost cats always stand.
-export function Cat({ pet, w = 90, pose = 'sit', wave, happy, closed, mirror, tail, hold, className = '', style }) {
+export function Cat({ pet, w = 90, pose = 'sit', wave, happy, closed, mirror, tail, hold, expr, className = '', style }) {
   const p = pet || {};
   const svg = p.style === 'ghost'
     ? ghostCat({ w, wear: p.wear || [], hold: hold || (wave ? 'phone' : null), mirror, view: pose === 'peek' ? '30 0 140 130' : undefined })
-    : cuteCat(p.color || 'orange', { w, pose, wave, happy, closed, mirror, tail, wear: p.wear || [] });
+    : cuteCat(p.color || 'orange', { w, pose, wave, happy, closed, mirror, tail, expr, wear: p.wear || [] });
   return <span className={'catart ' + className} style={{ display: 'inline-flex', lineHeight: 0, ...style }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 

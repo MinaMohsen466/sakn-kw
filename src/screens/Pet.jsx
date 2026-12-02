@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { ask, notify } from '../lib/dialog';
 import { Header, Icon, Sheet } from '../lib/ui';
 import { PetIcon, PET_KIND_ICON } from '../lib/peticons';
-import { Cat, COLORS, mood, myPet, petAction, sleeping, stats, toggleWear, usePets, wearFor } from '../lib/pets';
+import { Cat, CatFace, COLORS, mood, moodOf, myPet, petAction, sleeping, stats, toggleWear, usePets, wearFor } from '../lib/pets';
 
 // My cat (or the house cat): care, clothes, visits.
 export default function Pet() {
@@ -14,6 +14,7 @@ export default function Pet() {
   const [closet, setCloset] = useState(false);
   const [busy, setBusy] = useState('');
   const [say, setSay] = useState('');
+  const [sayPet, setSayPet] = useState(null);
   const [scene, setScene] = useState(null); // feed | play | bath | sleep, for a few seconds
   const loadEvents = () => supabase.from('pet_events').select('*').eq('house_id', house.id).order('created_at', { ascending: false }).limit(12).then(({ data }) => setEvents(data || []));
   useEffect(() => { if (house.pets_mode !== 'off') loadEvents(); }, [house.id, pets]);
@@ -35,14 +36,14 @@ export default function Pet() {
   const asleep = sleeping(pet);
 
   async function act(kind, target = pet, hostId) {
-    if (target === pet && ['feed', 'play', 'bath', 'sleep'].includes(kind)) { setScene({ k: kind, at: Date.now() }); setTimeout(() => setScene((x) => (x && Date.now() - x.at >= 5900 ? null : x)), 6000); }
+    if ((target === pet && ['feed', 'play', 'bath', 'sleep'].includes(kind)) || ['together', 'share', 'fight', 'makeup'].includes(kind)) { setScene({ k: kind, at: Date.now() }); setTimeout(() => setScene((x) => (x && Date.now() - x.at >= 5900 ? null : x)), 6000); }
     setBusy(kind + target.id);
-    try { const note = await petAction(target, kind, hostId); setSay(`${target.name} ${note}`); await reload(); }
+    try { const note = await petAction(target, kind, hostId); setSay(`${target.name} ${note}`); setSayPet(target); await reload(); }
     catch (e) { notify(e.message === 'host has no cat' ? 'ما عنده قطّة بعد' : e.message); }
     setBusy('');
   }
   async function visit(m) {
-    if (!await ask(`ترسل ${pet.name} زيارة عند ${nameOf(m.user_id)}؟`)) return;
+    if (!await ask(`ترسل طلب زيارة لـ${nameOf(m.user_id)}؟ ${pet.name} تروح لما يوافق.`)) return;
     act('visit', pet, m.user_id);
   }
 
@@ -53,16 +54,31 @@ export default function Pet() {
       <div className="content">
         <div className="pet-room">
           <div className="pet-win" /><div className="pet-floor" />
-          {away ? (
-            <div className="pet-away"><Icon n="door" /><b>{pet.name} في زيارة عند {nameOf(pet.visiting)}</b>
-              <button className="btn l sm" disabled={!!busy} onClick={() => act('return')}><Icon n="home" />رجّعها البيت</button></div>
+          {away ? (host
+            ? <Room pet={host} guests={[pet]} asleep={false} s={stats(host)} scene={scene?.k} sceneAt={scene?.at} />
+            : <div className="pet-away"><Icon n="door" /><b>{pet.name} في زيارة عند {nameOf(pet.visiting)}</b></div>
           ) : (
             <Room pet={pet} guests={guests} asleep={asleep} s={s} scene={scene?.k} sceneAt={scene?.at} />
           )}
-          {!away && <div className="pet-say">{say || mood(pet)}</div>}
+          <div className="pet-say"><CatFace pet={say && sayPet ? sayPet : pet} expr={say ? 'happy' : moodOf(pet)[1]} />{say || (away ? `في زيارة عند ${nameOf(pet.visiting)}` : mood(pet))}</div>
         </div>
 
-        {away && host && <div className="banner info"><Icon n="paw" />تلعب الحين مع {host.name}. تقدر تشوفهم من هنا.</div>}
+        {away && <div className="banner info row" style={{ gap: 8 }}><span className="grow"><Icon n="paw" />{host ? `${pet.name} تلعب الحين مع ${host.name} عند ${nameOf(pet.visiting)}.` : `${pet.name} في زيارة.`}</span><button className="btn l sm" style={{ width: 'auto', padding: '0 12px' }} disabled={!!busy} onClick={() => act('return')}><Icon n="home" />رجّعها</button></div>}
+        {pet.visit_req && !away && <div className="card pet-req">
+          <CatFace pet={pet} expr="happy" size={40} />
+          <div className="grow"><div className="t">طلبت زيارة عند {nameOf(pet.visit_req)}</div><div className="s">تنتظر موافقته</div></div>
+          <button className="btn o sm" style={{ width: 'auto', padding: '0 12px' }} disabled={!!busy} onClick={() => act('cancel')}>إلغاء</button>
+        </div>}
+        {pets.filter((x) => x.visit_req === me.user_id).map((x) => (
+          <div className="card pet-req in" key={x.id}>
+            <CatFace pet={x} expr="love" size={44} />
+            <div className="grow"><div className="t">{x.name} تبي تزورك</div><div className="s">قطّة {nameOf(x.owner)}{pet ? ` · تلعب مع ${pet.name}` : ''}</div></div>
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn l sm" style={{ width: 'auto', padding: '0 14px' }} disabled={!!busy} onClick={() => act('accept', x)}><Icon n="check" />موافق</button>
+              <button className="btn o sm" style={{ width: 'auto', padding: '0 12px', color: 'var(--red)' }} disabled={!!busy} onClick={() => act('decline', x)}>لا</button>
+            </div>
+          </div>
+        ))}
         {away && host && <Together pet={pet} other={host} busy={busy} act={act} />}
 
         {!away && <>
@@ -92,7 +108,7 @@ export default function Pet() {
                 <div className="li" key={m.user_id}>
                   <span className="pet-mini">{p ? <Cat pet={p} w={44} /> : <PetIcon n="paw" size={24} />}</span>
                   <div className="grow"><div className="t">{p ? p.name : 'ما عنده قطّة'}</div><div className="s">{m.display_name}{p?.visiting ? ` · في زيارة ${p.visiting === me.user_id ? 'عندك' : 'عند ' + nameOf(p.visiting)}` : p && sleeping(p) ? ' · نايمة' : ''}</div></div>
-                  {house.pets_visits && !away && <button className="btn o sm pet-visit" disabled={!!busy} onClick={() => visit(m)}><PetIcon n="visit" size={20} />زيارة</button>}
+                  {house.pets_visits && !away && <button className="btn o sm pet-visit" disabled={!!busy || !!pet.visit_req} onClick={() => visit(m)}><PetIcon n="visit" size={20} />زيارة</button>}
                 </div>
               );
             })}
@@ -106,7 +122,7 @@ export default function Pet() {
             {events.map((e) => (
               <div className="li" key={e.id}>
                 <div className="ico pet-ev"><PetIcon n={PET_KIND_ICON[e.kind]} size={26} /></div>
-                <div className="grow"><div className="t">{petName(e.pet_id)}{e.other_pet && ['together', 'fight', 'share', 'makeup'].includes(e.kind) ? ` و${petName(e.other_pet)}` : ''} {e.note}</div><div className="s">{nameOf(e.actor)} · {new Date(e.created_at).toLocaleTimeString('ar-KW', { hour: 'numeric', minute: '2-digit' })}</div></div>
+                <div className="grow"><div className="t">{petName(e.pet_id)}{e.other_pet && ['together', 'fight', 'share', 'makeup'].includes(e.kind) ? ` و${petName(e.other_pet)}` : ''} {e.note}{e.other_pet && ['visit', 'accept'].includes(e.kind) ? ` عند ${petName(e.other_pet)}` : ''}</div><div className="s">{nameOf(e.actor)} · {new Date(e.created_at).toLocaleTimeString('ar-KW', { hour: 'numeric', minute: '2-digit' })}</div></div>
               </div>
             ))}
           </div>
@@ -201,33 +217,54 @@ function Room({ pet, guests, asleep, s, scene, sceneAt }) {
     if (!scene) { setPhase('idle'); return; }
     setPhase(scene === 'bath' ? 'do' : 'walk');
     const t = [];
-    if (scene === 'feed') { t.push(setTimeout(() => setBowl('full'), 150)); t.push(setTimeout(() => setBowl('half'), 3400)); t.push(setTimeout(() => setBowl('crumbs'), 5000)); }
+    if (scene === 'feed' || (scene === 'share' && guests.length)) { t.push(setTimeout(() => setBowl('full'), 150)); t.push(setTimeout(() => setBowl('half'), 3400)); t.push(setTimeout(() => setBowl('crumbs'), 5000)); }
     t.push(setTimeout(() => setPhase('do'), 1300));
     return () => t.forEach(clearTimeout);
   }, [sceneAt]);
   const k = scene || (asleep ? 'sleep' : 'idle');
   const inBed = k === 'sleep' && (phase === 'do' || !scene);
   const doing = phase === 'do' || !scene;
-  const at = { idle: '44%', feed: '122px', play: '46%', bath: '44%', sleep: 'calc(100% - 82px)' }[k];
-  const w = guests.length ? 96 : ghost ? 104 : 116;
+  const g = guests[0];
+  const pair = !!g && ['together', 'share', 'fight', 'makeup'].includes(k);
+  const pairExpr = { together: 'laugh', share: 'happy', fight: 'angry', makeup: 'love' };
+  const at = g ? { idle: '58%', together: '56%', share: '168px', fight: '52%', makeup: '55%', feed: '150px', play: '58%', bath: '58%', sleep: 'calc(100% - 82px)' }[k]
+    : { idle: '44%', feed: '122px', play: '46%', bath: '44%', sleep: 'calc(100% - 82px)' }[k];
+  const gAt = { together: '30%', share: '92px', fight: '48%', makeup: '39%' }[pair ? k : ''] || '28%';
+  const w = g ? 96 : ghost ? 104 : 116;
   return (
     <div className="pet-stage2">
       <div className="pet-bed"><svg viewBox="0 0 150 70" width="150"><ellipse cx="75" cy="64" rx="70" ry="5" fill="#0E3B2E" opacity=".12"/><path d="M8 40 C8 14 142 14 142 40 L142 46 L8 46Z" fill="#145240"/><ellipse cx="75" cy="40" rx="60" ry="14" fill="#DDF5A8"/><ellipse cx="75" cy="38" rx="48" ry="9" fill="#C6F36B" opacity=".7"/></svg></div>
       <div className={'pet-bowl ' + bowl}>
-        {scene === 'feed' && <div className="pet-kibbles">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ '--i': i }} />)}</div>}
+        {(scene === 'feed' || (scene === 'share' && g)) && <div className="pet-kibbles">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} style={{ '--i': i }} />)}</div>}
         <svg viewBox="0 0 70 34" width="70"><ellipse cx="35" cy="31" rx="32" ry="3" fill="#0E3B2E" opacity=".12"/>
           <g className="food"><ellipse cx="35" cy="10" rx="25" ry="6" fill="#B9773E"/><circle cx="24" cy="8" r="3.4" fill="#8E5527"/><circle cx="33" cy="6" r="3.4" fill="#C98A4B"/><circle cx="42" cy="8" r="3.4" fill="#8E5527"/><circle cx="30" cy="11" r="3" fill="#A86A33"/><circle cx="46" cy="11" r="3" fill="#C98A4B"/></g>
           <g className="crumbs"><circle cx="28" cy="11" r="2.2" fill="#8E5527"/><circle cx="40" cy="12" r="2" fill="#B9773E"/></g>
           <path d="M5 10 h60 l-6 18 c-1 3 -3 4 -6 4 H17 c-3 0 -5 -1 -6 -4z" fill="#0E3B2E"/><ellipse cx="35" cy="10" rx="30" ry="6" fill="none" stroke="#1F6B52" stroke-width="3"/><path d="M28 21 a2 2 0 1 0 .1 0 M35 18.5 a1.6 1.6 0 1 0 .1 0 M42 21 a2 2 0 1 0 .1 0" fill="#C6F36B"/><circle cx="35" cy="24" r="3" fill="#C6F36B"/></svg>
       </div>
-      {!ghost && <div className={'pet-ball' + (k === 'play' && doing ? ' roll' : '')}><svg viewBox="0 0 34 34" width="32"><circle cx="17" cy="17" r="15" fill="#C6F36B" stroke="#0E3B2E" stroke-width="2"/><path d="M4 12 C12 15 22 15 30 11 M5 23 C13 19 22 20 30 24" stroke="#0E3B2E" stroke-width="2" fill="none"/></svg></div>}
-      {guests.map((g, i) => <div key={g.id} className="pet-guest" style={{ left: 30 + i * 20 + '%' }}><Cat pet={g} w={92} mirror /></div>)}
-      <div className={'pet-actor ' + k + (doing ? ' doing' : ' walking') + (inBed ? ' inbed' : '')} style={{ left: guests.length ? '62%' : at }}>
-        {inBed && !ghost ? <Cat pet={pet} w={w * 0.95} pose="loaf" closed />
-          : <Cat pet={pet} w={w} pose="sit" closed={inBed} happy={k === 'play' || (s.food > 70 && s.fun > 70)} wave={k === 'play' && doing && !ghost} hold={ghost && k === 'play' && doing ? 'phone' : null} />}
-        {k === 'bath' && doing && <div className="pet-bubbles">{[0, 1, 2, 3, 4, 5, 6].map((i) => <i key={i} style={{ '--i': i }} />)}</div>}
-        {inBed && <span className="pet-zz">z<small>z</small></span>}
-      </div>
+      {!ghost && !(pair && k === 'fight' && doing) && <div className={'pet-ball' + ((k === 'play' || (pair && k === 'together')) && doing ? ' roll' : '')}><svg viewBox="0 0 34 34" width="32"><circle cx="17" cy="17" r="15" fill="#C6F36B" stroke="#0E3B2E" stroke-width="2"/><path d="M4 12 C12 15 22 15 30 11 M5 23 C13 19 22 20 30 24" stroke="#0E3B2E" stroke-width="2" fill="none"/></svg></div>}
+      {g && (pair && k === 'fight' && doing ? null : (
+        <div className={'pet-actor g ' + (pair ? k : 'idle') + (doing ? ' doing' : ' walking')} style={{ left: gAt }}>
+          <Cat pet={g} w={92} mirror expr={pair && doing ? pairExpr[k] : undefined} happy={!pair} wave={k === 'together' && doing && g.style !== 'ghost'} />
+        </div>
+      ))}
+      {guests.slice(1).map((x, i) => <div key={x.id} className="pet-guest" style={{ left: 18 + i * 14 + '%' }}><Cat pet={x} w={80} mirror /></div>)}
+      {pair && k === 'fight' && doing ? null : (
+        <div className={'pet-actor me ' + k + (doing ? ' doing' : ' walking') + (inBed ? ' inbed' : '')} style={{ left: at }}>
+          {inBed && !ghost ? <Cat pet={pet} w={w * 0.95} pose="loaf" closed />
+            : <Cat pet={pet} w={w} pose="sit" closed={inBed} expr={pair && doing ? pairExpr[k] : undefined} happy={k === 'play' || (s.food > 70 && s.fun > 70)} wave={(k === 'play' || k === 'together') && doing && !ghost} hold={ghost && (k === 'play' || k === 'together') && doing ? 'phone' : null} />}
+          {k === 'bath' && doing && <div className="pet-bubbles">{[0, 1, 2, 3, 4, 5, 6].map((i) => <i key={i} style={{ '--i': i }} />)}</div>}
+          {inBed && <span className="pet-zz">z<small>z</small></span>}
+        </div>
+      )}
+      {pair && k === 'fight' && doing && (
+        <div className="pet-fight">
+          <svg className="cloud" viewBox="0 0 200 130" width="190"><path d="M40 110 C10 110 6 76 30 68 C24 40 58 28 74 44 C82 16 124 14 132 40 C152 26 184 40 176 66 C198 74 194 110 166 110Z" fill="#fff" stroke="#0E3B2E" stroke-width="3"/><path d="M60 80 l10 -6 M140 74 l8 8 M100 60 l0 -10 M76 96 l-8 6 M128 98 l10 4" stroke="#0E3B2E" stroke-width="3" stroke-linecap="round"/></svg>
+          <span className="pf-a"><CatFace pet={g} expr="angry" size={46} /></span>
+          <span className="pf-b"><CatFace pet={pet} expr="angry" size={46} /></span>
+          <i className="pf-s s1">✦</i><i className="pf-s s2">✦</i><i className="pf-s s3">✦</i>
+        </div>
+      )}
+      {pair && k === 'makeup' && doing && <span className="pet-hearts room"><i>💚</i><i>💚</i><i>💚</i></span>}
       <div className="pet-bed front"><svg viewBox="0 0 150 70" width="150"><path d="M4 42 C4 30 146 30 146 42 L142 58 C140 64 132 66 124 66 H26 C18 66 10 64 8 58Z" fill="#1B6B52" stroke="#0E3B2E" stroke-width="2.4"/><path d="M14 46 C40 52 110 52 136 46" stroke="#C6F36B" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".8"/></svg></div>
     </div>
   );

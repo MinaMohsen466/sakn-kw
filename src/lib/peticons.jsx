@@ -50,7 +50,7 @@ const ICONS = {
     <circle cx="7.5" cy="13.5" r="2.8" fill={G2} /><circle cx="12.5" cy="8" r="2.8" fill={G2} /><circle cx="19.5" cy="8" r="2.8" fill={G2} /><circle cx="24.5" cy="13.5" r="2.8" fill={G2} />
   </>,
 };
-export const PET_KIND_ICON = { feed: 'food', share: 'food', play: 'play', together: 'play', bath: 'bath', sleep: 'sleep', fight: 'fight', makeup: 'makeup', visit: 'visit', return: 'home' };
+export const PET_KIND_ICON = { feed: 'food', share: 'food', play: 'play', together: 'play', bath: 'bath', sleep: 'sleep', fight: 'fight', makeup: 'makeup', visit: 'visit', accept: 'visit', decline: 'home', cancel: 'home', return: 'home' };
 export function PetIcon({ n, size = 30 }) {
   return <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true">{ICONS[n] || ICONS.paw}</svg>;
 }

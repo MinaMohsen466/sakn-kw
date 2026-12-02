@@ -17,12 +17,15 @@ export function cuteCat(key, o = {}) {
   const patches = key === 'calico' ? `
     <path d="M58 52 C64 34 86 30 96 40 C92 54 76 64 60 66 Z" fill="${c.patch1}"/>
     <path d="M142 50 C136 34 118 32 108 40 C112 52 126 60 144 62 Z" fill="${c.patch2}"/>` : '';
-  const eyes = o.closed
+  const X = o.expr || '';
+  const eyes = X === 'laugh' ? `<path d="M62 98 q14 -16 28 0 M110 98 q14 -16 28 0" stroke="${L}" stroke-width="4" stroke-linecap="round" fill="none"/>`
+    : X === 'love' ? `<path d="M76 106 C60 94 62 78 72 80 C76 80 76 84 76 86 C76 84 76 80 80 80 C90 78 92 94 76 106Z M124 106 C108 94 110 78 120 80 C124 80 124 84 124 86 C124 84 124 80 128 80 C138 78 140 94 124 106Z" fill="#E5484D" stroke="${L}" stroke-width="2"/>`
+    : (o.closed || X === 'sleepy')
     ? `<path d="M64 94 q12 -10 24 0 M112 94 q12 -10 24 0" stroke="${L}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`
     : `<g class="cat-eyes">
       <ellipse cx="76" cy="92" rx="15" ry="17" fill="${L}"/><ellipse cx="124" cy="92" rx="15" ry="17" fill="${L}"/>
       <ellipse cx="76" cy="94" rx="12" ry="14" fill="url(#${id}eye)"/><ellipse cx="124" cy="94" rx="12" ry="14" fill="url(#${id}eye)"/>
-      <ellipse cx="76" cy="95" rx="7" ry="10" fill="#14110F"/><ellipse cx="124" cy="95" rx="7" ry="10" fill="#14110F"/>
+      <ellipse cx="76" cy="95" rx="${X === 'shock' ? 3.5 : 7}" ry="${X === 'shock' ? 5 : 10}" fill="#14110F"/><ellipse cx="124" cy="95" rx="${X === 'shock' ? 3.5 : 7}" ry="${X === 'shock' ? 5 : 10}" fill="#14110F"/>
       <circle cx="81" cy="86" r="5.5" fill="#fff"/><circle cx="129" cy="86" r="5.5" fill="#fff"/>
       <circle cx="71" cy="101" r="2.4" fill="#fff" opacity=".9"/><circle cx="119" cy="101" r="2.4" fill="#fff" opacity=".9"/>
     </g>`;
@@ -31,7 +34,11 @@ export function cuteCat(key, o = {}) {
     <ellipse cx="56" cy="112" rx="10" ry="6" fill="#FF8FA0" opacity=".45"/><ellipse cx="144" cy="112" rx="10" ry="6" fill="#FF8FA0" opacity=".45"/>
     <path d="M95 108 C95 105 105 105 105 108 C105 111 101 113 100 113 C99 113 95 111 95 108Z" fill="#F07C8E" stroke="${L}" stroke-width="1.2"/>
     <path d="M100 113 v3 M100 116 q-5 6 -10 2 M100 116 q5 6 10 2" stroke="${L}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-    ${o.happy ? `<path d="M93 119 q7 9 14 0 Z" fill="#E86B7E" stroke="${L}" stroke-width="1.6"/>` : ''}
+    ${o.happy || X === 'laugh' || X === 'love' ? `<path d="M${X === 'laugh' ? '90 118 q10 16 20 0' : '93 119 q7 9 14 0'} Z" fill="#E86B7E" stroke="${L}" stroke-width="1.6"/>` : ''}
+    ${X === 'angry' ? `<path d="M58 72 L90 82 M142 72 L110 82" stroke="${L}" stroke-width="5" stroke-linecap="round"/><path d="M92 124 q8 -6 16 0" stroke="${L}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : ''}
+    ${X === 'sad' ? `<path d="M60 76 L88 70 M140 76 L112 70" stroke="${L}" stroke-width="3.5" stroke-linecap="round"/><path d="M66 108 C62 116 62 122 67 123 C72 122 71 116 66 108Z" fill="#7CC4F0" stroke="${L}" stroke-width="1.4"/><path d="M93 125 q7 -6 14 0" stroke="${L}" stroke-width="2.2" fill="none" stroke-linecap="round"/>` : ''}
+    ${X === 'shock' ? `<ellipse cx="100" cy="124" rx="6" ry="8" fill="#5A2230" stroke="${L}" stroke-width="1.6"/>` : ''}
+    ${X === 'oops' ? `<path d="M150 50 C144 62 144 70 151 71 C158 70 157 62 150 50Z" fill="#7CC4F0" stroke="${L}" stroke-width="1.6"/><path d="M90 122 q5 -4 10 0 q5 4 10 0" stroke="${L}" stroke-width="2.2" fill="none" stroke-linecap="round"/>` : ''}
     <path d="M60 110 L36 106 M60 116 L38 120 M140 110 L164 106 M140 116 L162 120" stroke="${L}" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>`;
   const head = `
     <path d="M44 66 L40 24 C40 18 46 16 50 20 L80 44 Z" fill="${c.fur}" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>
@@ -107,6 +114,7 @@ export function cuteCat(key, o = {}) {
   // tail hanging down over a ledge (loaf on a shelf)
   const tailDown = pose === 'loaf' && o.tail === 'down' ? `<g class="cat-tail"><path d="M176 168 C184 190 178 214 186 236 C190 246 202 244 200 234 C194 214 198 188 190 166Z" fill="url(#${id}body)" stroke="${L}" stroke-width="${sw}" stroke-linejoin="round"/>${key !== 'calico' && key !== 'black' ? `<path d="M182 196 l10 -2 M184 214 l11 -1" stroke="${c.stripe}" stroke-width="3.5" stroke-linecap="round"/>` : ''}</g>` : '';
   if (tailDown) vb = '0 0 220 250';
+  if (o.headOnly) { const fw = o.w || 24, fh = Math.round(fw * 134 / 156); return `<svg width="${fw}" height="${fh}" viewBox="22 10 156 134" xmlns="http://www.w3.org/2000/svg">${defs}<g transform="translate(0 0)">${head}${headWear}</g></svg>`; }
   const order = pose === 'peek' ? `${H}${body}`
     : pose === 'box' ? `${H}${body}`
     : `${tailDown}${body}${bodyWear}${H}`;
