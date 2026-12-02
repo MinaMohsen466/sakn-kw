@@ -138,6 +138,7 @@ export default function Chat() {
     setBusy(true);
     try {
       if (editing) {
+        if (!canEditMsg(editing)) { setEditing(null); setBusy(false); return notify(`ما تقدر تعدل الرسالة: التعديل لآخر رسالة لك بس، وخلال ${EDIT_MIN} دقيقة، وقبل ما يكتب أحد بعدها`); }
         const { error } = await supabase.from('chat_messages').update({ body: t, mentions: mentionsIn(t) }).eq('id', editing.id);
         if (error) throw error;
         setMsgs((l) => l.map((x) => x.id === editing.id ? { ...x, body: t, edited_at: new Date().toISOString() } : x));
@@ -147,6 +148,9 @@ export default function Chat() {
     } catch (e) { notify('ما انرسلت الرسالة: ' + e.message); }
     setBusy(false);
   }
+  // Edit like WhatsApp but stricter: only your latest text message, only while nobody wrote after it, within 15 minutes
+  const EDIT_MIN = 15;
+  const canEditMsg = (m) => m.user_id === me.user_id && m.kind === 'text' && msgs?.length && msgs[msgs.length - 1].id === m.id && Date.now() - new Date(m.created_at).getTime() < EDIT_MIN * 60e3;
   function startEdit(m) { setReplyTo(null); setEditing(m); setText(m.body || ''); setMenu(false); setTimeout(() => taRef.current?.focus(), 50); }
   // @mention suggestions: active when the text ends with "@something"
   const mq = peer ? undefined : (text.match(/(?:^|\s)@([^\s@]*)$/u) || [])[1];
@@ -319,7 +323,7 @@ export default function Chat() {
         <div ref={endRef} />
       </div>
 
-      {sheet && <MsgMenu {...sheet} mine={sheet.m.user_id === me.user_id} isAdmin={isAdmin} myReact={reacts.find((r) => r.message_id === sheet.m.id && r.user_id === me.user_id)?.emoji}
+      {sheet && <MsgMenu {...sheet} mine={sheet.m.user_id === me.user_id} canEdit={canEditMsg(sheet.m)} isAdmin={isAdmin} myReact={reacts.find((r) => r.message_id === sheet.m.id && r.user_id === me.user_id)?.emoji}
         onReact={(e) => { react(sheet.m, e); setSheet(null); }} onClose={() => setSheet(null)}
         onReply={() => { startReply(sheet.m); setSheet(null); }}
         onCopy={async () => { try { await navigator.clipboard.writeText(sheet.m.body || ''); } catch {} setSheet(null); }}
@@ -411,9 +415,8 @@ const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 // WhatsApp-style long-press: the message stays where it was, lifted above a dimmed
 // screen, with a quick reactions row (+ for any emoji) above it and actions below.
-function MsgMenu({ m, rect, html, mine, isAdmin, myReact, onReact, onClose, onReply, onCopy, onEdit, onPin, onDelete }) {
+function MsgMenu({ m, rect, html, mine, canEdit, isAdmin, myReact, onReact, onClose, onReply, onCopy, onEdit, onPin, onDelete }) {
   const [more, setMore] = useState(false);
-  const canEdit = mine && m.kind === 'text';
   const canDel = mine || isAdmin;
   const actions = [
     ['reply', 'رد', onReply],
