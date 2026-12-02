@@ -12,8 +12,12 @@ export function PetBuddy() {
   const { house, me, unread, dmUnread } = useHouse();
   const [pets] = usePets(house);
   const pet = pets && myPet(house, pets, me.user_id);
-  const [x, setX] = useState(16);
-  const [walking, setWalking] = useState(false);
+  const [x, setX] = useState(40);
+  const [y, setY] = useState(40);
+  const [spot, setSpot] = useState('');
+  const spotRef = useRef('');
+  const [leaving, setLeaving] = useState(false);
+  const walking = false;
   const [mess, setMess] = useState(false);
   const [hideIn, setHideIn] = useState(null); // card the cat hides behind
   const [found, setFound] = useState('');
@@ -48,20 +52,24 @@ export function PetBuddy() {
   }, [mess, hideIn]);
   useEffect(() => () => document.querySelectorAll('.content .qa > *').forEach((e) => { e.style.transform = ''; }), []);
 
-  // wander along the bottom; go stand by the chat tab when there are new messages
+  // rests on a screen edge, half hidden, and changes spot/mood every so often:
+  // side = peeks in from the screen side, nap = lies on the bottom bar, peek = looks over the bottom bar
   useEffect(() => {
     if (!pet || away || mess) return;
-    const place = () => {
-      const chat = document.querySelector('.nav a[href="#/chat"]');
-      const W = Math.min(window.innerWidth, 480);
-      let nx;
-      if (msgs > 0 && chat) { const r = chat.getBoundingClientRect(); nx = r.left + r.width / 2 - 20 - (window.innerWidth - W) / 2; }
-      else nx = 12 + Math.random() * (W - 110);
-      setWalking(true); setX(Math.round(nx));
-      setTimeout(() => setWalking(false), 1600);
+    const pick = () => {
+      if (msgs > 0) { const chat = document.querySelector('.nav a[href="#/chat"]'); const W = Math.min(window.innerWidth, 480); const r = chat?.getBoundingClientRect(); setX(r ? Math.round(r.left + r.width / 2 - (window.innerWidth - W) / 2 - 34) : 40); setSpot('peek'); return; }
+      if (sleeping(pet)) { setSpot('nap'); return; }
+      const opts = ['side', 'nap', 'peek', 'side-r'].filter((o) => o !== spotRef.current);
+      const o = opts[Math.floor(Math.random() * opts.length)];
+      const go2 = () => {
+        setLeaving(false); setSpot(o); spotRef.current = o;
+        setX(Math.round(20 + Math.random() * (Math.min(window.innerWidth, 480) - 160)));
+        setY(Math.round(28 + Math.random() * 30));
+      };
+      if (spotRef.current) { setLeaving(true); setTimeout(go2, 1100); } else go2();
     };
-    place();
-    timer.current = setInterval(() => { if (!msgs && !sleeping(pet)) place(); }, 9000);
+    pick();
+    timer.current = setInterval(pick, 18000);
     return () => clearInterval(timer.current);
   }, [pet?.id, away, mess, msgs]);
 
@@ -96,13 +104,19 @@ export function PetBuddy() {
     </div>
   </>;
 
+  const ghost = pet.style === 'ghost';
+  const tap = () => go(bubble?.to || '/pet');
+  const say = found ? <div className="pet-bubble">{found}</div> : bubble ? <button className="pet-bubble" onClick={() => go(bubble.to)}>{bubble.t}<small>{bubble.s}</small></button> : null;
+  if (!spot) return null;
   return (
-    <div className="pet-buddy" style={{ '--x': x + 'px' }}>
-      {bubble && !walking && <button className="pet-bubble" onClick={() => go(bubble.to)}>{bubble.t}<small>{bubble.s}</small></button>}
-      {found && <div className="pet-bubble">{found}</div>}
-      <button className={'pet-me' + (walking ? ' walk' : '')} onClick={() => go(bubble?.to || '/pet')} aria-label={pet.name}>
-        <Cat pet={pet} w={pet.style === 'ghost' ? 62 : 70} pose={asleep && !msgs ? 'loaf' : 'sit'} closed={asleep && !msgs} wave={msgs > 0} happy={s.fun > 70} />
+    <div key={spot} className={'pet-edge ' + spot + (leaving ? ' out' : '')} style={{ '--x': x + 'px', '--y': y + '%' }}>
+      {say}
+      <button className="pet-me" onClick={tap} aria-label={pet.name}>
+        {spot === 'nap' && !ghost
+          ? <Cat pet={pet} w={132} pose="loaf" closed />
+          : <Cat pet={pet} w={spot.startsWith('side') ? (ghost ? 110 : 124) : ghost ? 96 : 112} pose="peek" happy={s.fun > 70} />}
       </button>
+      {spot === 'nap' && <span className="pet-zz">z<small>z</small></span>}
     </div>
   );
 }

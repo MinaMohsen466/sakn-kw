@@ -320,3 +320,59 @@ html,body{overscroll-behavior-y:contain}
 .danger-zone .t{display:block;color:var(--red)}.danger-zone .s{display:block}
 .btn.danger{background:var(--red);color:#fff;box-shadow:0 8px 20px rgba(229,72,77,.3)}
 .btn.danger:disabled{opacity:.45;box-shadow:none}
+.pet-rings{display:flex;justify-content:space-around;padding:16px 8px}
+.pet-ring{display:flex;flex-direction:column;align-items:center;gap:2px}
+.pet-ring-c{width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.pet-ring-c span{width:54px;height:54px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px rgba(14,59,46,.05)}
+.pet-ring b{font-size:15px;color:var(--g8);margin-top:4px}.pet-ring small{font-size:12px;color:var(--muted);font-weight:700}
+.pet-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pet-acts button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px 10px;border-radius:22px;background:var(--glass);border:1px solid rgba(255,255,255,.9);box-shadow:0 6px 16px rgba(14,59,46,.07);font-size:13px;font-weight:800;color:var(--g8);backdrop-filter:blur(14px);transition:transform .15s}
+.pet-acts button:active{transform:scale(.94)}
+.pet-acts button.on{background:linear-gradient(145deg,#E9FFC2,#C6F36B)}
+.pet-ev{background:#F4FBE6!important}
+.btn.pet-visit{width:auto;padding:0 12px;gap:6px}
+/* home cat resting on the screen edges */
+.pet-edge{position:fixed;z-index:19;pointer-events:none;--colL:calc(50% - min(50vw,240px))}
+.pet-edge button{pointer-events:auto}
+.pet-edge .pet-me{display:block;line-height:0;filter:drop-shadow(0 4px 8px rgba(8,42,32,.16))}
+.pet-edge .catart{display:block}
+.pet-edge .cat-eyes{transform-box:fill-box;transform-origin:center;animation:petblink 5.2s infinite}
+@keyframes petblink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+/* looks over the bottom bar: rises slowly from behind it, looks around, goes back down */
+.pet-edge.peek{bottom:calc(56px + env(safe-area-inset-bottom));left:calc(var(--colL) + var(--x))}
+.pet-edge.peek .pet-me{animation:petrise 1.6s cubic-bezier(.25,.8,.3,1) both}
+.pet-edge.peek .catart{transform-origin:50% 100%;animation:petlook 7s ease-in-out 1.6s infinite}
+.pet-edge.peek.out .pet-me{animation:petsink 1s ease-in both}
+@keyframes petrise{0%{transform:translateY(85%)}55%{transform:translateY(30%)}70%{transform:translateY(34%)}100%{transform:translateY(0)}}
+@keyframes petsink{from{transform:translateY(0)}to{transform:translateY(95%)}}
+@keyframes petlook{0%,30%,100%{transform:rotate(0)}38%,52%{transform:rotate(-7deg)}60%,74%{transform:rotate(6deg)}82%{transform:rotate(0)}}
+/* lies on top of the bottom bar, half off the side, breathing */
+.pet-edge.nap{z-index:21;bottom:calc(60px + env(safe-area-inset-bottom));right:calc(var(--colL) - 16px)}
+.pet-edge.nap .pet-me{animation:petcreep 1.8s ease-out both}
+.pet-edge.nap .catart{transform-origin:50% 100%;animation:petbreathe 3.8s ease-in-out infinite}
+.pet-edge.nap.out .pet-me{animation:petcreepout 1s ease-in both}
+@keyframes petcreep{from{transform:translateX(70%)}to{transform:translateX(0)}}
+@keyframes petcreepout{to{transform:translateX(75%)}}
+@keyframes petbreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.975)}}
+/* peeks in from the left / right side, slides in slowly and tilts its head */
+.pet-edge.side{top:var(--y);left:calc(var(--colL) - 14px)}
+.pet-edge.side-r{top:var(--y);right:calc(var(--colL) - 14px)}
+.pet-edge.side .pet-me{animation:petslideL 1.5s cubic-bezier(.25,.8,.3,1) both}
+.pet-edge.side-r .pet-me{animation:petslideR 1.5s cubic-bezier(.25,.8,.3,1) both}
+.pet-edge.side .catart{transform:rotate(90deg)}
+.pet-edge.side-r .catart{transform:rotate(-90deg)}
+.pet-edge.side.out .pet-me{animation:petslideLout 1s ease-in both}
+.pet-edge.side-r.out .pet-me{animation:petslideRout 1s ease-in both}
+@keyframes petslideL{0%{transform:translateX(-85%)}60%{transform:translateX(-25%)}75%{transform:translateX(-30%)}100%{transform:translateX(0)}}
+@keyframes petslideR{0%{transform:translateX(85%)}60%{transform:translateX(25%)}75%{transform:translateX(30%)}100%{transform:translateX(0)}}
+@keyframes petslideLout{to{transform:translateX(-95%)}}
+@keyframes petslideRout{to{transform:translateX(95%)}}
+.pet-edge .pet-bubble{animation:petpop .35s cubic-bezier(.3,1.5,.5,1) 1.4s both}
+.pet-edge.out .pet-bubble{display:none}
+.pet-edge.peek .pet-bubble{left:10px}
+.pet-edge.side .pet-bubble{left:84px;bottom:auto;top:-34px}
+.pet-edge.side-r .pet-bubble{left:auto;right:84px;bottom:auto;top:-34px;border-radius:16px 16px 4px 16px}
+.pet-edge.nap .pet-bubble{left:auto;right:44px;border-radius:16px 16px 4px 16px}
+.pet-zz{position:absolute;top:-8px;left:8px;font-weight:800;color:var(--g6);font-size:20px;opacity:.7;animation:petzz 2.6s ease-in-out infinite}
+.pet-zz small{font-size:13px;vertical-align:super}
+@keyframes petzz{0%,100%{transform:translateY(0);opacity:.7}50%{transform:translateY(-7px);opacity:.3}}

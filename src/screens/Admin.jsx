@@ -116,42 +116,51 @@ export default function Admin() {
             <span className="ico"><Icon n="alert" /></span>
             <span className="grow"><span className="t">حذف السكن نهائياً</span><span className="s">يحذف السكن بكل بياناته وأعضائه. ما يرجع.</span></span>
           </button>
+          <button onClick={() => setWipe('all')}>
+            <span className="ico"><Icon n="x" /></span>
+            <span className="grow"><span className="t">حذف كامل مع الحسابات</span><span className="s">يحذف السكن وحسابات كل الأعضاء حتى حسابك، كأنه ما كان موجود. تقدرون تسجلون من جديد بنفس الأرقام.</span></span>
+          </button>
         </div>
       </div>
-      {wipe && <WipeSheet house={house} full={wipe === 'house'} onClose={() => setWipe(null)} onDone={async () => { setWipe(null); if (wipe === 'house') { localStorage.removeItem('house'); location.hash = '#/'; location.reload(); } else { await reload(); notify('تم مسح كل بيانات السكن.'); } }} />}
+      {wipe && <WipeSheet house={house} mode={wipe} onClose={() => setWipe(null)} onDone={async (r) => {
+        setWipe(null);
+        if (wipe === 'data') { await reload(); notify('تم مسح كل بيانات السكن.'); return; }
+        localStorage.removeItem('house');
+        if (wipe === 'all' && r?.me_deleted) { await supabase.auth.signOut().catch(() => {}); localStorage.clear(); }
+        location.hash = '#/'; location.reload();
+      }} />}
     </>
   );
 }
 
-function WipeSheet({ house, full, onClose, onDone }) {
+function WipeSheet({ house, mode, onClose, onDone }) {
   const [txt, setTxt] = useState('');
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState(false);
   const ok = txt.trim() === house.name.trim();
+  const T = {
+    data: ['مسح كل بيانات السكن', <>بينمسح كل شي في "<b>{house.name}</b>": المصاريف والفواتير، التسويات، الدردشة والصور، الإيجار والصندوق، الأوراق، المهام والقطط. يبقى السكن والأعضاء والإعدادات.</>, 'امسح كل البيانات'],
+    house: ['حذف السكن نهائياً', <>بينحذف السكن "<b>{house.name}</b>" بكل شي فيه، وكل الأعضاء بيطلعون منه. حساباتهم تبقى.</>, 'احذف السكن نهائياً'],
+    all: ['حذف كامل مع الحسابات', <>بينحذف السكن "<b>{house.name}</b>" بكل شي فيه، <b>وحسابات كل الأعضاء حتى حسابك</b>، كأنه ما كان موجود. بعدها تقدرون تسجلون من جديد بنفس الأرقام وتنشئون السكن من الصفر. (اللي عنده سكن ثاني يبقى حسابه.)</>, 'احذف كل شي'],
+  }[mode];
   async function run() {
     if (!ok) return;
-    setBusy('نحذف الصور والملفات…');
-    // files first (receipts, chat attachments, documents), while we still own the house
-    const { data: files } = await supabase.rpc('house_files', { p_house: house.id });
-    for (let i = 0; i < (files || []).length; i += 100) await supabase.storage.from('receipts').remove(files.slice(i, i + 100));
-    setBusy('نحذف البيانات…');
-    const { error } = await supabase.rpc('wipe_house', { p_house: house.id, p_full: full, p_confirm: txt });
-    setBusy('');
-    if (error) return notify(error.message.includes('confirm_mismatch') ? 'اسم السكن مو مطابق' : error.message.includes('wipe_house') ? 'الخاصية لسه ما تفعّلت في قاعدة البيانات.' : error.message);
-    onDone();
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke('admin-members', { body: { action: 'wipe', house_id: house.id, mode, confirm: txt } });
+    setBusy(false);
+    const msg = data?.error || error?.message;
+    if (msg) return notify(msg.includes('confirm_mismatch') ? 'اسم السكن مو مطابق' : msg.includes('owner') ? 'هذا للأدمن (صاحب السكن) بس' : msg);
+    onDone(data);
   }
   return (
-    <Sheet title={full ? 'حذف السكن نهائياً' : 'مسح كل بيانات السكن'} onClose={busy ? () => {} : onClose}>
+    <Sheet title={T[0]} onClose={busy ? () => {} : onClose}>
       <div className="col" style={{ gap: 14 }}>
         <div className="banner" style={{ background: 'var(--redbg)', color: 'var(--red)', alignItems: 'flex-start', lineHeight: 1.8 }}><Icon n="alert" />
-          <div>{full
-            ? <>بينحذف السكن "<b>{house.name}</b>" بكل شي فيه: الأعضاء، المصاريف، التسويات، الدردشة، الإيجار، الصندوق، الأوراق، المهام والقطط. وكل الأعضاء بيطلعون منه.</>
-            : <>بينمسح كل شي في "<b>{house.name}</b>": المصاريف والفواتير، التسويات، الدردشة والصور، الإيجار والصندوق، الأوراق، المهام والقطط. يبقى السكن والأعضاء والإعدادات.</>}
-            <br /><b>ما نقدر نرجعها بعد الحذف.</b></div>
+          <div>{T[1]}<br /><b>ما نقدر نرجعها بعد الحذف.</b></div>
         </div>
         <div><span className="lbl">للتأكيد اكتب اسم السكن: {house.name}</span>
           <input className="inp" value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={house.name} /></div>
-        <button className="btn danger" disabled={!ok || !!busy} onClick={run}><Icon n="trash" />{busy || (full ? 'احذف السكن نهائياً' : 'امسح كل البيانات')}</button>
-        <button className="btn o" disabled={!!busy} onClick={onClose}>إلغاء</button>
+        <button className="btn danger" disabled={!ok || busy} onClick={run}><Icon n="trash" />{busy ? 'جاري الحذف…' : T[2]}</button>
+        <button className="btn o" disabled={busy} onClick={onClose}>إلغاء</button>
       </div>
     </Sheet>
   );

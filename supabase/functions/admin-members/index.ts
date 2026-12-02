@@ -42,6 +42,66 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    // Owner only: clear the house. mode "data" = all records, keep house + members;
+    // "house" = delete the house and its members; "all" = also delete the members' accounts
+    // (anyone who isn't in another house), so the house can be created again from zero.
+    if (action === "wipe") {
+      const mode = body.mode;
+      if (!["data", "house", "all"].includes(mode)) return json({ error: "bad mode" }, 400);
+      const { data: h } = await admin.from("houses").select("id, name, created_by").eq("id", house_id).maybeSingle();
+      if (!h || h.created_by !== user.id) return json({ error: "owner only" }, 403);
+      const { data: own } = await admin.from("members").select("active").eq("house_id", house_id).eq("user_id", user.id).maybeSingle();
+      if (!own?.active) return json({ error: "owner only" }, 403);
+      if (String(body.confirm || "").trim() !== String(h.name).trim()) return json({ error: "confirm_mismatch" }, 400);
+
+      // files: everything under the house folder in storage
+      const bucket = admin.storage.from("receipts");
+      const files: string[] = [];
+      const walk = async (dir: string, depth: number) => {
+        for (let off = 0; ; off += 1000) {
+          const { data } = await bucket.list(dir, { limit: 1000, offset: off });
+          if (!data?.length) break;
+          for (const f of data) {
+            const path = `${dir}/${f.name}`;
+            if (f.id) files.push(path); else if (depth < 3) await walk(path, depth + 1);
+          }
+          if (data.length < 1000) break;
+        }
+      };
+      await walk(house_id, 0);
+      for (let i = 0; i < files.length; i += 100) await bucket.remove(files.slice(i, i + 100));
+
+      const { data: mems } = await admin.from("members").select("user_id").eq("house_id", house_id);
+      const uids = [...new Set((mems || []).map((m: any) => m.user_id))];
+
+      if (mode === "data") {
+        for (const t of ["pet_events", "pets", "chore_done", "chores", "chat_reactions", "poll_votes", "chat_messages", "period_payments",
+          "settle_periods", "settlements", "expenses", "recurring_bills", "funds", "rent_payments", "house_docs"]) {
+          const { error } = await admin.from(t).delete().eq("house_id", house_id);
+          if (error) return json({ error: `${t}: ${error.message}` }, 400);
+        }
+        return json({ ok: true, files: files.length });
+      }
+
+      const { error: dErr } = await admin.from("houses").delete().eq("id", house_id);
+      if (dErr) return json({ error: dErr.message }, 400);
+      if (mode === "house") return json({ ok: true, files: files.length });
+
+      // accounts: only people with no other house, and who didn't create another house
+      let deleted = 0; const kept: string[] = [];
+      for (const uid of uids) {
+        const [{ data: other }, { data: owns }] = await Promise.all([
+          admin.from("members").select("house_id").eq("user_id", uid).limit(1),
+          admin.from("houses").select("id").eq("created_by", uid).limit(1),
+        ]);
+        if (other?.length || owns?.length) { kept.push(uid); continue; }
+        await admin.from("push_subscriptions").delete().eq("user_id", uid);
+        const { error } = await admin.auth.admin.deleteUser(uid);
+        if (error) kept.push(uid); else deleted++;
+      }
+      return json({ ok: true, files: files.length, deleted, kept: kept.length, me_deleted: !kept.includes(user.id) });
+    }
+
     const { data: me } = await admin.from("members").select("role, active").eq("house_id", house_id).eq("user_id", user.id).maybeSingle();
     if (!me || !me.active || me.role !== "admin") return json({ error: "admin only" }, 403);
 

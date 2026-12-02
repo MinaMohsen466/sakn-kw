@@ -3,6 +3,7 @@ import { useHouse, go } from '../App';
 import { supabase } from '../lib/supabase';
 import { ask, notify } from '../lib/dialog';
 import { Header, Icon, Sheet } from '../lib/ui';
+import { PetIcon, PET_KIND_ICON } from '../lib/peticons';
 import { Cat, COLORS, mood, myPet, petAction, sleeping, stats, toggleWear, usePets, wearFor } from '../lib/pets';
 
 // My cat (or the house cat): care, clothes, visits.
@@ -46,7 +47,7 @@ export default function Pet() {
   return (
     <>
       <Header title={pet.name} icon="paw" sub={house.pets_mode === 'house' ? 'قطّة السكن' : 'قطّتك'} onBack={() => history.back()}
-        right={<button className="ic icl" onClick={() => setCloset(true)} aria-label="الدولاب"><Icon n="shirt" /></button>} />
+        right={<button className="ic icl" onClick={() => setCloset(true)} aria-label="الدولاب"><PetIcon n="closet" size={26} /></button>} />
       <div className="content">
         <div className="pet-room">
           <div className="pet-win" /><div className="pet-floor" /><div className="pet-rug" />
@@ -66,14 +67,14 @@ export default function Pet() {
         {away && host && <Together pet={pet} other={host} busy={busy} act={act} />}
 
         {!away && <>
-          <div className="card pet-stats">
-            <Meter icon="fish" label="الشبع" v={s.food} c="#F2A65A" />
-            <Meter icon="ball" label="السعادة" v={s.fun} c="var(--pos)" />
-            <Meter icon="drop" label="النظافة" v={s.clean} c="#4C9BD6" />
+          <div className="card pet-rings">
+            <Ring icon="food" label="الشبع" v={s.food} c="#F2A65A" />
+            <Ring icon="play" label="السعادة" v={s.fun} c="#1F9D63" />
+            <Ring icon="bath" label="النظافة" v={s.clean} c="#4C9BD6" />
           </div>
-          <div className="card qa" style={{ padding: '14px 8px' }}>
-            {[['feed', 'fish', 'أكّل'], ['play', 'ball', 'العب'], ['bath', 'bath', 'نظّف'], ['sleep', 'moon', 'نوّم']].map(([k, i, l]) => (
-              <button key={k} className={busy === k + pet.id ? 'hl' : ''} disabled={!!busy} onClick={() => act(k)}><i><Icon n={i} /></i>{l}</button>
+          <div className="pet-acts">
+            {[['feed', 'food', 'أكّل'], ['play', 'play', 'العب'], ['bath', 'bath', 'نظّف'], ['sleep', 'sleep', 'نوّم']].map(([k, i, l]) => (
+              <button key={k} className={busy === k + pet.id ? 'on' : ''} disabled={!!busy} onClick={() => act(k)}><PetIcon n={i} size={34} />{l}</button>
             ))}
           </div>
         </>}
@@ -90,9 +91,9 @@ export default function Pet() {
               const p = pets.find((x) => x.owner === m.user_id);
               return (
                 <div className="li" key={m.user_id}>
-                  <span className="pet-mini">{p ? <Cat pet={p} w={44} /> : <Icon n="paw" />}</span>
+                  <span className="pet-mini">{p ? <Cat pet={p} w={44} /> : <PetIcon n="paw" size={24} />}</span>
                   <div className="grow"><div className="t">{p ? p.name : 'ما عنده قطّة'}</div><div className="s">{m.display_name}{p?.visiting ? ` · في زيارة ${p.visiting === me.user_id ? 'عندك' : 'عند ' + nameOf(p.visiting)}` : p && sleeping(p) ? ' · نايمة' : ''}</div></div>
-                  {house.pets_visits && !away && <button className="btn o sm" style={{ width: 'auto', padding: '0 12px' }} disabled={!!busy} onClick={() => visit(m)}><Icon n="send" />زيارة</button>}
+                  {house.pets_visits && !away && <button className="btn o sm pet-visit" disabled={!!busy} onClick={() => visit(m)}><PetIcon n="visit" size={20} />زيارة</button>}
                 </div>
               );
             })}
@@ -105,7 +106,7 @@ export default function Pet() {
           <div className="card" style={{ padding: '4px 14px' }}>
             {events.map((e) => (
               <div className="li" key={e.id}>
-                <div className="ico"><Icon n={{ feed: 'fish', share: 'fish', play: 'ball', together: 'ball', bath: 'bath', sleep: 'moon', fight: 'swords', makeup: 'hands', visit: 'send', return: 'home' }[e.kind] || 'paw'} /></div>
+                <div className="ico pet-ev"><PetIcon n={PET_KIND_ICON[e.kind]} size={26} /></div>
                 <div className="grow"><div className="t">{petName(e.pet_id)}{e.other_pet && ['together', 'fight', 'share', 'makeup'].includes(e.kind) ? ` و${petName(e.other_pet)}` : ''} {e.note}</div><div className="s">{nameOf(e.actor)} · {new Date(e.created_at).toLocaleTimeString('ar-KW', { hour: 'numeric', minute: '2-digit' })}</div></div>
               </div>
             ))}
@@ -117,15 +118,20 @@ export default function Pet() {
   );
 }
 
-function Meter({ icon, label, v, c }) {
-  return <div className="pet-meter"><span><Icon n={icon} />{label}</span><div className="bar"><i style={{ width: `${Math.max(3, v)}%`, background: c }} /></div><b>{v}%</b></div>;
+function Ring({ icon, label, v, c }) {
+  return (
+    <div className="pet-ring">
+      <div className="pet-ring-c" style={{ background: `conic-gradient(${c} ${v * 3.6}deg, rgba(14,59,46,.08) 0)` }}><span><PetIcon n={icon} size={28} /></span></div>
+      <b>{v}%</b><small>{label}</small>
+    </div>
+  );
 }
 
 function Together({ pet, other, busy, act }) {
   return (
-    <div className="card qa" style={{ padding: '14px 8px' }}>
-      {[['together', 'ball', 'العبوا'], ['share', 'fish', 'أكّلهم'], ['fight', 'swords', 'هواش'], ['makeup', 'hands', 'صالحهم']].map(([k, i, l]) => (
-        <button key={k} className={busy === k + pet.id ? 'hl' : ''} disabled={!!busy} onClick={() => act(k, pet)}><i><Icon n={i} /></i>{l}</button>
+    <div className="pet-acts">
+      {[['together', 'play', 'العبوا'], ['share', 'food', 'أكّلهم'], ['fight', 'fight', 'هواش'], ['makeup', 'makeup', 'صالحهم']].map(([k, i, l]) => (
+        <button key={k} className={busy === k + pet.id ? 'on' : ''} disabled={!!busy} onClick={() => act(k, pet)}><PetIcon n={i} size={34} />{l}</button>
       ))}
     </div>
   );

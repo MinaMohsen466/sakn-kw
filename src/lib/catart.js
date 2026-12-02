@@ -19,7 +19,7 @@ export function cuteCat(key, o = {}) {
     <path d="M142 50 C136 34 118 32 108 40 C112 52 126 60 144 62 Z" fill="${c.patch2}"/>` : '';
   const eyes = o.closed
     ? `<path d="M64 94 q12 -10 24 0 M112 94 q12 -10 24 0" stroke="${L}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`
-    : `<g>
+    : `<g class="cat-eyes">
       <ellipse cx="76" cy="92" rx="15" ry="17" fill="${L}"/><ellipse cx="124" cy="92" rx="15" ry="17" fill="${L}"/>
       <ellipse cx="76" cy="94" rx="12" ry="14" fill="url(#${id}eye)"/><ellipse cx="124" cy="94" rx="12" ry="14" fill="url(#${id}eye)"/>
       <ellipse cx="76" cy="95" rx="7" ry="10" fill="#14110F"/><ellipse cx="124" cy="95" rx="7" ry="10" fill="#14110F"/>
