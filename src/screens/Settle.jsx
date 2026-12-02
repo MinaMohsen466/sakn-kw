@@ -5,7 +5,8 @@ import { supabase } from '../lib/supabase';
 import { directTransfers, houseState } from '../lib/balances';
 import PoolSettle from './PoolSettle';
 import { fmt, shortDate, toFils } from '../lib/money';
-import { AmountInput, Avatar, FilePick, Header, Icon, Sheet, waLink, WaButton } from '../lib/ui';
+import { sendReminder } from '../lib/remind';
+import { AmountInput, Avatar, FilePick, Header, Icon, Sheet, waLink } from '../lib/ui';
 import { openReceipt, uploadReceipt, uploadErrorText } from '../lib/receipts';
 import { notifySettle } from '../lib/push';
 
@@ -90,7 +91,7 @@ function DirectSettle() {
               <div className="row" style={{ marginTop: 12 }}>
                 <span className={'pill ' + (wait ? 'pa' : 'pr')}>{wait ? (left > 0 ? `${fmt(wait / 1000, { cur: false })} بانتظار التأكيد` : 'بانتظار التأكيد') : 'لم يُدفع'}</span>
                 <div className="row" style={{ gap: 6 }}>
-                  {t.to === me.user_id && <WaButton phone={phoneOf(t.from)} label="تذكير" text={`هلا ${nameOf(t.from)} 👋\nتذكير بتسوية ${house.name}: عليك ${fmt(t.fils / 1000)} لي.\n${location.origin}/#/settle`} />}
+                  {t.to === me.user_id && <button className="btn sm o" onClick={() => sendReminder({ house, me, to: t.from, toName: nameOf(t.from), link: '/settle', body: `هلا ${nameOf(t.from)} 👋\nتذكير بتسوية ${house.name}: عليك ${fmt(t.fils / 1000)} لي.` })}><Icon n="bell" />تذكير</button>}
                   {left > 0 && t.to === me.user_id && <button className="btn sm l" onClick={() => setPay({ ...t, left, received: true })}><Icon n="check" />استلمت</button>}
                   {left > 0 && t.from === me.user_id && <button className="btn sm l" onClick={() => setPay({ ...t, left })}><Icon n="check" />دفعت</button>}
                 </div>

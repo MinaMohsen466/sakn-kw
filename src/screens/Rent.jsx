@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { fmt, isoDate, monthLabel, monthStart, shortDate, splitFils, toFils, MONTHS } from '../lib/money';
-import { AmountInput, Avatar, Crystal, FilePick, Header, Icon, Sheet, waLink, WaButton } from '../lib/ui';
+import { AmountInput, Avatar, Crystal, FilePick, Header, Icon, Sheet } from '../lib/ui';
 import { openReceipt, uploadReceipt } from '../lib/receipts';
+import { sendReminder } from '../lib/remind';
 
 export default function Rent() {
   const { house, active, me, isAdmin, nameOf, memberOf, reload, rentFor, rentChanges } = useHouse();
@@ -45,7 +46,10 @@ export default function Rent() {
     if (status === 'rejected' && !await ask(`رفض دفعة ${nameOf(p.user_id)}؟`, { danger: true, ok: 'رفض' })) return;
     await supabase.from('rent_payments').update({ status, decided_by: me.user_id, decided_at: new Date().toISOString() }).eq('id', p.id); load();
   }
-  const remind = `تذكير إيجار ${monthLabel(m)} 🏠\n` + unpaid.map((x) => `• ${x.display_name}: ${fmt(shareOf(x.user_id) / 1000)}`).join('\n') + `\nارفع إيصال التحويل من التطبيق: ${location.origin}/#/rent`;
+  const remindAll = () => sendReminder({ house, me, link: '/rent', mentions: unpaid.filter((x) => x.user_id !== me.user_id).map((x) => x.user_id),
+    body: `تذكير إيجار ${monthLabel(m)} 🏠\n` + unpaid.map((x) => `• @${x.display_name}: ${fmt(shareOf(x.user_id) / 1000)}`).join('\n') + '\nارفعوا إيصال التحويل من صفحة الإيجار' });
+  const remindOne = (x) => sendReminder({ house, me, to: x.user_id, toName: x.display_name, link: '/rent',
+    body: `هلا ${x.display_name} 👋\nتذكير بإيجار ${monthLabel(m)}: حصتك ${fmt(shareOf(x.user_id) / 1000)}\nارفع إيصال التحويل من صفحة الإيجار` });
   const shift = (n) => setM(new Date(m.getFullYear(), m.getMonth() + n, 1));
 
   if (!total) return (
@@ -122,11 +126,11 @@ export default function Rent() {
               <div className="grow"><div className="s">{x.user_id === me.user_id ? 'أنت · ' : ''}{fmt(shareOf(x.user_id) / 1000, { cur: false })}{p?.receipt_path ? ' · ' : ''}{p?.receipt_path && <button className="link s" onClick={() => openReceipt(p.receipt_path)}><Icon n="clip" /> إيصال</button>}</div></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
                 {status(p)}
-                {(!p || p.status === 'rejected') && x.user_id !== me.user_id && <WaButton phone={x.phone} label="تذكير" text={`هلا ${x.display_name} 👋\nتذكير بإيجار ${monthLabel(m)}: حصتك ${fmt(shareOf(x.user_id) / 1000)}\nارفع إيصال التحويل هنا: ${location.origin}/#/rent`} />}
+                {(!p || p.status === 'rejected') && x.user_id !== me.user_id && <button className="btn sm o" onClick={() => remindOne(x)}><Icon n="bell" />تذكير</button>}
               </div>
             </div>); })}
         </div>
-        {unpaid.length > 0 && <a className="btn o" href={waLink(remind)} target="_blank"><Icon n="bell" />رسالة جماعية لمن لم يدفع</a>}
+        {unpaid.length > 0 && <button className="btn o" onClick={remindAll}><Icon n="bell" />تذكير جماعي في جروب السكن</button>}
         <button className="card row" onClick={() => setSheet('archive')}>
           <div className="row" style={{ gap: 10 }}><div className="ico"><Icon n="archive" /></div><div style={{ textAlign: 'right' }}><div className="t">أرشيف الإيصالات</div><div className="s">كل إيصالات الإيجار حسب الشهر</div></div></div><span className="s"><Icon n="chevL" /></span>
         </button>

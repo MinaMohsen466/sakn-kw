@@ -5,6 +5,8 @@ import { Avatar, Header, Icon, Sheet } from '../lib/ui';
 import { ask, notify } from '../lib/dialog';
 import { signedUrl, uploadErrorText } from '../lib/receipts';
 import { enablePush, notifyChat, pushState } from '../lib/push';
+import { LINKS } from '../lib/remind';
+import EmojiPicker, { pushRecent } from '../lib/emoji';
 
 const ALL = '__all__';
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -48,14 +50,24 @@ export default function Chat() {
   const [busy, setBusy] = useState(false);
   const [poll, setPoll] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [sheet, setSheet] = useState(null); // message whose long-press actions are open
+  const [sheet, setSheet] = useState(null); // { m, rect, html }: message whose long-press menu is open
+  const [replyTo, setReplyTo] = useState(null);
+  const [drag, setDrag] = useState(null); // { id, dx } while swiping a message to reply
   const press = useRef(null);
+  const openMenu = (m, el) => { navigator.vibrate?.(15); const r = el.getBoundingClientRect(); setSheet({ m, rect: { top: r.top, left: r.left, width: r.width, height: r.height }, html: el.outerHTML }); };
+  const startReply = (m) => { setEditing(null); setReplyTo(m); setTimeout(() => taRef.current?.focus(), 50); };
   const longPress = (m) => ({
-    onPointerDown: (e) => { if (e.target.closest('button,audio,a')) return; const x = e.clientX, y = e.clientY; press.current = { x, y, t: setTimeout(() => { navigator.vibrate?.(15); setSheet(m); }, 420) }; },
-    onPointerMove: (e) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) { clearTimeout(p.t); press.current = null; } },
-    onPointerUp: () => { if (press.current) clearTimeout(press.current.t); press.current = null; },
-    onPointerCancel: () => { if (press.current) clearTimeout(press.current.t); press.current = null; },
-    onContextMenu: (e) => { e.preventDefault(); setSheet(m); },
+    onPointerDown: (e) => { if (e.target.closest('button,audio,a')) return; const el = e.currentTarget, x = e.clientX, y = e.clientY; press.current = { x, y, id: m.id, t: setTimeout(() => { press.current = null; setDrag(null); openMenu(m, el); }, 420) }; },
+    onPointerMove: (e) => {
+      const p = press.current; if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      if (Math.hypot(dx, dy) > 10) clearTimeout(p.t);
+      if (Math.abs(dy) > 30 && !p.swipe) { press.current = null; setDrag(null); return; }
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) { p.swipe = true; setDrag({ id: m.id, dx: Math.max(-80, Math.min(80, dx)) }); }
+    },
+    onPointerUp: () => { const p = press.current; if (p) { clearTimeout(p.t); if (p.swipe && drag && Math.abs(drag.dx) >= 55) { navigator.vibrate?.(10); startReply(m); } } press.current = null; setDrag(null); },
+    onPointerCancel: () => { if (press.current) clearTimeout(press.current.t); press.current = null; setDrag(null); },
+    onContextMenu: (e) => { e.preventDefault(); openMenu(m, e.currentTarget); },
   });
   const [rec, setRec] = useState(null); // { secs }
   const recRef = useRef(null);
@@ -63,6 +75,7 @@ export default function Chat() {
 
   // one reaction per person per message, like WhatsApp: same emoji again removes it
   async function react(m, emoji) {
+    pushRecent(emoji);
     const cur = reacts.find((r) => r.message_id === m.id && r.user_id === me.user_id);
     setReacts((l) => [...l.filter((r) => !(r.message_id === m.id && r.user_id === me.user_id)), ...(cur?.emoji === emoji ? [] : [{ message_id: m.id, user_id: me.user_id, emoji }])]);
     const { error } = cur?.emoji === emoji
@@ -104,7 +117,9 @@ export default function Chat() {
   }, [msgs]);
 
   async function insert(row) {
-    const { data, error } = await supabase.from('chat_messages').insert({ house_id: house.id, user_id: me.user_id, to_user: peer, ...row }).select().single();
+    const reply = replyTo && !row.reply_to ? { reply_to: replyTo.id } : {};
+    const { data, error } = await supabase.from('chat_messages').insert({ house_id: house.id, user_id: me.user_id, to_user: peer, ...reply, ...row }).select().single();
+    if (reply.reply_to) setReplyTo(null);
     if (error) throw error;
     setMsgs((l) => l.some((x) => x.id === data.id) ? l : [...l, data]);
     notifyChat(data.id);
@@ -132,7 +147,7 @@ export default function Chat() {
     } catch (e) { notify('ما انرسلت الرسالة: ' + e.message); }
     setBusy(false);
   }
-  function startEdit(m) { setEditing(m); setText(m.body || ''); setMenu(false); setTimeout(() => taRef.current?.focus(), 50); }
+  function startEdit(m) { setReplyTo(null); setEditing(m); setText(m.body || ''); setMenu(false); setTimeout(() => taRef.current?.focus(), 50); }
   // @mention suggestions: active when the text ends with "@something"
   const mq = peer ? undefined : (text.match(/(?:^|\s)@([^\s@]*)$/u) || [])[1];
   const suggestions = mq === undefined ? [] : [{ user_id: ALL, display_name: 'الكل' }, ...active.filter((x) => x.user_id !== me.user_id)].filter((x) => x.display_name.includes(mq));
@@ -235,7 +250,7 @@ export default function Chat() {
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
   }
-  const preview = (m) => m.kind === 'poll' ? 'تصويت: ' + m.body : m.kind === 'image' ? 'صورة' + (m.body ? ': ' + m.body : '') : isAudio(m) ? 'رسالة صوتية' : m.kind === 'file' ? 'مستند: ' + (m.file_name || '') : m.body;
+  const preview = (m) => m.kind === 'reminder' ? '🔔 ' + (m.body || '') : m.kind === 'poll' ? 'تصويت: ' + m.body : m.kind === 'image' ? 'صورة' + (m.body ? ': ' + m.body : '') : isAudio(m) ? 'رسالة صوتية' : m.kind === 'file' ? 'مستند: ' + (m.file_name || '') : m.body;
   async function openFile(m) { try { window.open(await signedUrl(m.file_path), '_blank'); } catch { notify('تعذر فتح الملف'); } }
 
   const [pinIdx, setPinIdx] = useState(0);
@@ -276,17 +291,26 @@ export default function Chat() {
             <div key={m.id}>
               {newDay && <div className="chat-day"><span>{dayLabel(m.created_at)}</span></div>}
               <div className={'bubble-row' + (mine ? ' mine' : '')} id={'msg-' + m.id}>
-                <div className={'bubble' + (mine ? ' mine' : '') + (m.kind === 'poll' ? ' wide' : '')} {...longPress(m)}>
+                {drag?.id === m.id && <span className={'swipe-ico' + (Math.abs(drag.dx) >= 55 ? ' on' : '')} style={{ opacity: Math.min(1, Math.abs(drag.dx) / 55) }}><Icon n="reply" /></span>}
+                <div className={'bubble' + (mine ? ' mine' : '') + (m.kind === 'poll' ? ' wide' : '') + (m.kind === 'reminder' ? ' reminder' : '')} {...longPress(m)}
+                  style={drag?.id === m.id ? { transform: `translateX(${drag.dx}px)`, transition: 'none' } : undefined}>
                   {showName && <div className="b-name">{memberOf(m.user_id)?.display_name || 'عضو'}{memberOf(m.user_id)?.role === 'admin' && <span>مشرف</span>}</div>}
+                  {m.reply_to && (() => { const q = msgs.find((x) => x.id === m.reply_to); return (
+                    <button className="b-quote" onClick={() => q && jumpTo(q.id)}>
+                      <b>{q ? (q.user_id === me.user_id ? 'أنت' : nameOf(q.user_id)) : ''}</b>
+                      <span>{q ? preview(q) : 'رسالة محذوفة'}</span>
+                    </button>); })()}
+                  {m.kind === 'reminder' && <div className="b-remind-h"><Icon n="bell" />تذكير</div>}
                   {m.kind === 'image' && <button className="b-img" onClick={() => openFile(m)}>{urls[m.file_path] ? <img src={urls[m.file_path]} alt="" /> : <div className="b-img-ph"><Icon n="camera" /></div>}</button>}
                   {isAudio(m) && <div className="b-voice"><Icon n="mic" />{urls[m.file_path] ? <audio controls preload="metadata" src={urls[m.file_path]} /> : <span className="s">...</span>}</div>}
                   {m.kind === 'file' && !isAudio(m) && <button className="b-file" onClick={() => openFile(m)}><div className="ico"><Icon n="file" /></div><div className="grow" style={{ textAlign: 'right', minWidth: 0 }}><div className="t" style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.file_name || 'مستند'}</div><div className="s">{kb(m.size_bytes)} · اضغط للفتح</div></div></button>}
                   {m.kind === 'poll' && <Poll m={m} votes={votes.filter((v) => v.message_id === m.id)} me={me} nameOf={nameOf} total={activeCount} onVote={(idx) => vote(m, idx)} />}
                   {m.body && m.kind !== 'poll' && <div className="b-text">{renderBody(m)}</div>}
+                  {m.kind === 'reminder' && m.link && LINKS[m.link] && <button className="b-remind-go" onClick={() => go(m.link)}>{LINKS[m.link]}<Icon n="chevL" size={16} /></button>}
                   <div className="b-meta">{m.pinned_at && <Icon n="pin" />}{m.edited_at && <span>معدّلة ·</span>}{time(m.created_at)}</div>
                 </div>
                 {(() => { const rs = reacts.filter((r) => r.message_id === m.id); if (!rs.length) return null;
-                  const g = REACTIONS.map((e) => [e, rs.filter((r) => r.emoji === e)]).filter(([, l]) => l.length);
+                  const g = [...new Set(rs.map((r) => r.emoji))].map((e) => [e, rs.filter((r) => r.emoji === e)]);
                   return <div className="b-reacts">{g.map(([e, l]) => <button key={e} className={l.some((r) => r.user_id === me.user_id) ? 'me' : ''} onClick={() => react(m, e)} title={l.map((r) => nameOf(r.user_id)).join('، ')}>{e}{l.length > 1 && <b>{l.length}</b>}</button>)}</div>; })()}
               </div>
             </div>
@@ -295,10 +319,13 @@ export default function Chat() {
         <div ref={endRef} />
       </div>
 
-      {sheet && <MsgSheet m={sheet} myReact={reacts.find((r) => r.message_id === sheet.id && r.user_id === me.user_id)?.emoji} onReact={(e) => { react(sheet, e); setSheet(null); }} mine={sheet.user_id === me.user_id} isAdmin={isAdmin} label={`${nameOf(sheet.user_id)}: ${preview(sheet)}`} onClose={() => setSheet(null)}
-        onCopy={async () => { try { await navigator.clipboard.writeText(sheet.body || ''); } catch {} setSheet(null); }}
-        onEdit={() => { startEdit(sheet); setSheet(null); }} onPin={() => { togglePin(sheet); setSheet(null); }} onDelete={() => { const m = sheet; setSheet(null); remove(m); }} />}
+      {sheet && <MsgMenu {...sheet} mine={sheet.m.user_id === me.user_id} isAdmin={isAdmin} myReact={reacts.find((r) => r.message_id === sheet.m.id && r.user_id === me.user_id)?.emoji}
+        onReact={(e) => { react(sheet.m, e); setSheet(null); }} onClose={() => setSheet(null)}
+        onReply={() => { startReply(sheet.m); setSheet(null); }}
+        onCopy={async () => { try { await navigator.clipboard.writeText(sheet.m.body || ''); } catch {} setSheet(null); }}
+        onEdit={() => { startEdit(sheet.m); setSheet(null); }} onPin={() => { togglePin(sheet.m); setSheet(null); }} onDelete={() => { const m = sheet.m; setSheet(null); remove(m); }} />}
       <div className="composer">
+        {replyTo && !editing && <div className="edit-bar reply-bar"><Icon n="reply" /><div className="grow" style={{ minWidth: 0 }}><b>الرد على {replyTo.user_id === me.user_id ? 'نفسك' : nameOf(replyTo.user_id)}</b><span>{preview(replyTo)}</span></div><button onClick={() => setReplyTo(null)} aria-label="إلغاء الرد"><Icon n="x" /></button></div>}
         {editing && <div className="edit-bar"><Icon n="edit" /><span className="grow s" style={{ fontWeight: 700 }}>تعديل الرسالة</span><button onClick={() => { setEditing(null); setText(''); }} aria-label="إلغاء التعديل"><Icon n="x" /></button></div>}
         {suggestions.length > 0 && <div className="mention-list card">{suggestions.map((x) => <button key={x.user_id} onClick={() => pick(x)}>{x.user_id === ALL ? <span className="av sm">@الكل</span> : <Avatar m={x} size="sm" />}<span className="s">{x.user_id === ALL ? 'تنبيه كل الأعضاء' : 'إشارة'}</span></button>)}</div>}
         <button className="ic icl" onClick={() => setMenu(!menu)} aria-label="إرفاق" disabled={busy}><Icon n={menu ? 'x' : 'plus'} /></button>
@@ -382,19 +409,38 @@ function NewPoll({ onClose, onSend }) {
 
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
-function MsgSheet({ m, mine, isAdmin, label, myReact, onReact, onClose, onCopy, onEdit, onPin, onDelete }) {
+// WhatsApp-style long-press: the message stays where it was, lifted above a dimmed
+// screen, with a quick reactions row (+ for any emoji) above it and actions below.
+function MsgMenu({ m, rect, html, mine, isAdmin, myReact, onReact, onClose, onReply, onCopy, onEdit, onPin, onDelete }) {
+  const [more, setMore] = useState(false);
   const canEdit = mine && m.kind === 'text';
   const canDel = mine || isAdmin;
+  const actions = [
+    ['reply', 'رد', onReply],
+    m.body && m.kind !== 'poll' && ['copy', 'نسخ', onCopy],
+    canEdit && ['edit', 'تعديل', onEdit],
+    isAdmin && ['pin', m.pinned_at ? 'إلغاء التثبيت' : 'تثبيت', onPin],
+    canDel && ['trash', 'حذف', onDelete, true],
+  ].filter(Boolean);
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const barH = 56, gap = 8, actH = actions.length * 48 + 12;
+  const bubbleH = Math.min(rect.height, vh * 0.42);
+  const total = barH + gap + bubbleH + gap + actH;
+  const top = Math.max(12, Math.min(rect.top - barH - gap, vh - total - 16));
+  const side = mine ? { left: Math.max(10, rect.left) } : { right: Math.max(10, vw - rect.left - rect.width) };
+  const quick = myReact && !REACTIONS.includes(myReact) ? [...REACTIONS.slice(0, 5), myReact] : REACTIONS;
+  if (more) return <EmojiPicker current={myReact} onPick={onReact} onClose={onClose} />;
   return (
-    <div className="msg-sheet-bg" onClick={onClose}>
-      <div className="msg-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="react-bar">{REACTIONS.map((e) => <button key={e} className={myReact === e ? 'on' : ''} onClick={() => onReact(e)} aria-label={'تفاعل ' + e}>{e}</button>)}</div>
-        <div className="msg-sheet-prev">{label}</div>
-        {m.body && m.kind !== 'poll' && <button onClick={onCopy}><span className="ico"><Icon n="copy" /></span>نسخ النص</button>}
-        {canEdit && <button onClick={onEdit}><span className="ico"><Icon n="edit" /></span>تعديل الرسالة</button>}
-        {isAdmin && <button onClick={onPin}><span className="ico hl"><Icon n="pin" /></span>{m.pinned_at ? 'إلغاء التثبيت' : 'تثبيت الرسالة'}</button>}
-        {canDel && <button className="danger" onClick={onDelete}><span className="ico"><Icon n="trash" /></span>حذف الرسالة</button>}
-        <button className="cancel" onClick={onClose}>إلغاء</button>
+    <div className="mm-bg" onClick={onClose}>
+      <div className={"mm" + (mine ? " mine" : "")} style={{ top, ...side }} onClick={(e) => e.stopPropagation()}>
+        <div className="mm-react">
+          {quick.map((e) => <button key={e} className={myReact === e ? 'on' : ''} onClick={() => onReact(e)} aria-label={'تفاعل ' + e}>{e}</button>)}
+          <button className="mm-plus" onClick={() => setMore(true)} aria-label="إيموجي أكثر"><Icon n="plus" /></button>
+        </div>
+        <div className="mm-bubble" style={{ width: rect.width, maxHeight: bubbleH }} dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="mm-acts">
+          {actions.map(([ic, label, fn, danger]) => <button key={ic} className={danger ? 'danger' : ''} onClick={fn}><span>{label}</span><Icon n={ic} /></button>)}
+        </div>
       </div>
     </div>
   );
