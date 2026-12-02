@@ -558,3 +558,34 @@ html,body{overscroll-behavior-y:contain}
 .pet-scr.big .h{stroke-width:1.3}
 @keyframes petscrdraw{to{stroke-dashoffset:0}}
 @keyframes petscrfade{0%{opacity:0}1%,72%{opacity:1}100%{opacity:0}}
+/* chat: WhatsApp-style long-press menu, replies, reminders */
+.mm-bg{position:fixed;inset:0;z-index:60;background:rgba(8,42,32,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fade .15s}
+.mm{position:fixed;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 20px);animation:mmpop .18s ease-out}
+.mm{align-items:flex-start}.mm.mine{align-items:flex-end}
+@keyframes mmpop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.mm-react{display:flex;gap:2px;background:#fff;border-radius:30px;padding:5px 6px;box-shadow:0 8px 24px rgba(8,42,32,.25);width:max-content;max-width:100%}
+.mm-react button{font-size:27px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:transform .12s}
+.mm-react button:active{transform:scale(1.3)}.mm-react button.on{background:rgba(168,224,74,.35)}
+.mm-react .mm-plus{background:rgba(14,59,46,.07);color:var(--g8)}.mm-react .mm-plus .i{width:22px;height:22px}
+.mm-bubble{overflow:hidden;border-radius:18px;pointer-events:none}.mm-bubble .bubble{max-width:none;width:100%;box-shadow:0 8px 24px rgba(8,42,32,.25)}
+.mm-acts{background:#fff;border-radius:16px;padding:6px 0;width:220px;box-shadow:0 8px 24px rgba(8,42,32,.25)}
+.mm-acts button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 16px;font-size:15.5px;font-weight:700;color:var(--g8)}
+.mm-acts button+button{border-top:1px solid rgba(14,59,46,.07)}.mm-acts button:active{background:rgba(14,59,46,.06)}
+.mm-acts .i{width:20px;height:20px;color:var(--g7)}.mm-acts button.danger,.mm-acts button.danger .i{color:var(--red)}
+.emoji-sheet{max-height:70dvh;display:flex;flex-direction:column}
+.emoji-tabs{display:flex;gap:4px;border-bottom:1px solid rgba(14,59,46,.08);padding-bottom:8px;margin-bottom:6px}
+.emoji-tabs button{flex:1;font-size:22px;height:40px;border-radius:12px}.emoji-tabs button.on{background:rgba(168,224,74,.35)}
+.emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);overflow-y:auto;min-height:220px}
+.emoji-grid button{font-size:28px;aspect-ratio:1;border-radius:12px;display:grid;place-items:center}.emoji-grid button:active,.emoji-grid button.on{background:rgba(168,224,74,.35)}
+.bubble{touch-action:pan-y;transition:transform .2s ease-out}
+.bubble-row{position:relative}
+.swipe-ico{position:absolute;top:50%;transform:translateY(-50%);right:4px;width:30px;height:30px;border-radius:50%;background:rgba(14,59,46,.1);color:var(--g8);display:grid;place-items:center}
+.bubble-row.mine .swipe-ico{right:auto;left:4px}.swipe-ico.on{background:var(--lime);color:var(--g9)}.swipe-ico .i{width:17px;height:17px}
+.b-quote{display:flex;flex-direction:column;align-items:flex-start;text-align:right;background:rgba(14,59,46,.06);border-right:3px solid var(--g7);border-radius:10px;padding:5px 9px;font-size:12.5px;max-width:100%;min-width:120px}
+.bubble.mine .b-quote{background:rgba(14,59,46,.08)}
+.b-quote b{color:var(--g7);font-size:12px}.b-quote span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.reply-bar{border-right:3px solid var(--g7)}.reply-bar .grow{display:flex;flex-direction:column}
+.reply-bar b{font-size:12.5px;color:var(--g7)}.reply-bar span{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bubble.reminder{background:#FFF8E6;border:1px solid #F3D58A}.bubble.mine.reminder{background:linear-gradient(145deg,#FFF6D9,#FBE7A6)}
+.b-remind-h{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:800;color:#A9690B}.b-remind-h .i{width:15px;height:15px}
+.b-remind-go{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:4px;padding:8px;border-radius:12px;background:#fff;border:1px solid #F3D58A;color:var(--g8);font-weight:800;font-size:13.5px}
