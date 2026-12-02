@@ -21,6 +21,10 @@ export function PetBuddy() {
   const [mess, setMess] = useState(false);
   const [hideIn, setHideIn] = useState(null); // card the cat hides behind
   const [found, setFound] = useState('');
+  const [show, setShow] = useState(null); // tidy-up scene: {style, phase, x, y, items, line}
+  const tidyStyle = useRef('');
+  const showT = useRef([]);
+  useEffect(() => () => showT.current.forEach(clearTimeout), []);
   const timer = useRef();
   const perchKey = `petPerch:${house.id}`;
   const [perched, setPerched] = useState(() => localStorage.getItem(perchKey) === '1');
@@ -54,7 +58,8 @@ export function PetBuddy() {
   useEffect(() => {
     const items = [...document.querySelectorAll('.content .qa > a, .content .qa > button')];
     const tf = ['translate(-6px,16px) rotate(-22deg)', 'translate(8px,34px) rotate(16deg)', 'translate(-4px,-6px) rotate(-10deg)', 'translate(14px,46px) rotate(74deg)'];
-    items.forEach((e, i) => { e.style.transition = 'transform .6s cubic-bezier(.3,1.4,.5,1)'; e.style.transform = mess ? tf[i % 4] : ''; });
+    const one = !mess && tidyStyle.current === 'one';
+    items.forEach((e, i) => { e.style.transition = 'transform .6s cubic-bezier(.3,1.4,.5,1)'; e.style.transitionDelay = one ? i * 0.32 + 's' : '0s'; e.style.transform = mess ? tf[i % 4] : ''; });
     if (hideIn) { hideIn.classList.toggle('pet-host', mess); hideIn.style.transition = 'transform .6s'; hideIn.style.transform = mess ? 'rotate(2deg)' : ''; }
   }, [mess, hideIn]);
   useEffect(() => () => document.querySelectorAll('.content .qa > *').forEach((e) => { e.style.transform = ''; }), []);
@@ -171,20 +176,56 @@ export function PetBuddy() {
   const req = pets.find((x) => x.visit_req === me.user_id);
   const bubble = msgs > 0 ? { t: `عندك ${msgs} ${msgs > 2 && msgs < 11 ? 'رسائل' : 'رسالة'} جديدة 💬`, s: 'اضغط هنا وأوديك', to: '/chat' }
     : req ? { t: `${req.name} تبي تزورك`, e: 'happy', face: req, s: 'اضغط هنا ووافق أو ارفض', to: '/pet' }
-    : s.food < 30 ? { t: 'جوعانة!', e: 'sad', s: 'اضغط هنا وأكّلني', to: '/pet' }
+    : s.food < 30 ? { t: 'جوعانة!', e: 'cry', s: 'اضغط هنا وأكّلني', to: '/pet' }
     : s.clean < 25 ? { t: 'أبي أتنظف', e: 'oops', s: 'اضغط هنا', to: '/pet' } : null;
-  const tidy = (msg, e = 'happy') => { setMess(false); setFound([msg, e]); setTimeout(() => setFound(''), 2500); };
+  const tidy = (msg, e = 'happy') => { tidyStyle.current = ''; setMess(false); setFound([msg, e]); setTimeout(() => setFound(''), 2500); };
+  // "tidy up" scene: walks in annoyed, does the job (smoke / spin / one by one), then stands at attention
+  const ANNOYED = [['أوف… طيب طيب', 'pout'], ['يعني لازم أنا؟', 'weary'], ['حاضر… بس آخر مرة', 'pout'], ['ما في أحد غيري؟', 'cry']];
+  const DONE = [['لا تشكرني على ذلك، فأنا في خدمتك', 'grin'], ['تم الترتيب يا معلّم', 'happy'], ['المرة الجاية رتّبها بنفسك', 'smirk'], ['نظيف ولامع', 'joy'], ['طلباتك أوامر', 'kiss'], ['خلصت! وين مكافأتي؟', 'love']];
+  const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
+  const tidyShow = () => {
+    const qa = document.querySelector('.content .qa');
+    const r = qa ? qa.getBoundingClientRect() : { left: 20, width: window.innerWidth - 40, bottom: window.innerHeight * 0.5, top: window.innerHeight * 0.4 };
+    const items = qa ? [...qa.querySelectorAll(':scope > a, :scope > button')].map((e) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; }) : [];
+    const style = pick1(['smoke', 'spin', 'one']);
+    tidyStyle.current = style;
+    const base = { style, x: r.left + r.width / 2, y: Math.min(window.innerHeight - 70, r.bottom + 8), items, idx: -1 };
+    qa?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showT.current.forEach(clearTimeout);
+    const T = (ms, f) => showT.current.push(setTimeout(f, ms));
+    setShow({ ...base, phase: 'walk', line: pick1(ANNOYED) });
+    const work = style === 'one' ? 400 + items.length * 330 : 1300;
+    T(1900, () => { setShow((v) => v && { ...v, phase: 'work', line: null }); setMess(false); });
+    if (style === 'one') items.forEach((_, i) => T(1900 + i * 330, () => setShow((v) => v && { ...v, idx: i })));
+    T(1900 + work, () => setShow((v) => v && { ...v, phase: 'done', idx: -1, line: pick1(DONE) }));
+    T(1900 + work + 2800, () => { setShow(null); tidyStyle.current = ''; });
+  };
+
+  if (show) {
+    const cx = show.style === 'one' && show.idx >= 0 ? show.items[show.idx] : show.phase === 'walk' ? show.x : show.x;
+    return (
+      <div className={'pet-tidy ' + show.style + ' ' + show.phase} style={{ left: cx + 'px', top: show.y + 'px' }}>
+        {show.line && <div className="pet-bubble tidy" key={show.line[0]}><CatFace pet={pet} expr={show.line[1]} />{show.line[0]}</div>}
+        {!(show.style === 'smoke' && show.phase === 'work') && (
+          <div className="pt-cat"><Cat pet={pet} w={pet.style === 'ghost' ? 84 : 96} pose="sit" expr={show.phase === 'walk' ? 'pout' : show.phase === 'done' ? (show.line?.[1] || 'happy') : 'grin'} wave={show.phase === 'done' && pet.style !== 'ghost'} /></div>
+        )}
+        {show.phase === 'work' && show.style !== 'one' && <div className="pt-smoke"><i /><i /><i /><i /><i /><b /><b /><b /></div>}
+        {show.phase === 'work' && show.style === 'one' && <div className="pt-dust" key={show.idx}><i /><i /><i /></div>}
+        {show.phase === 'done' && <span className="pt-spark">✦</span>}
+      </div>
+    );
+  }
 
   if (mess && hideIn) return <>
     {createPortal(
-      <button className="pet-peek" onClick={() => tidy(`لقيتني! ${pet.name} رتّبت كل شي`, 'laugh')} aria-label="القطّة">
+      <button className="pet-peek" onClick={() => tidy(`لقيتني! ${pet.name} رتّبت كل شي`, 'joy')} aria-label="القطّة">
         <Cat pet={pet} w={pet.style === 'ghost' ? 64 : 74} pose="peek" />
       </button>, hideIn)}
     <div className="pet-toast">
-      <b><CatFace pet={pet} expr="oops" size={24} />{pet.name} بهدلت الشاشة وتخبّت!</b>
+      <b><CatFace pet={pet} expr="smirk" size={24} />{pet.name} بهدلت الشاشة وتخبّت!</b>
       <span>لقيتها؟ اضغط عليها، أو خلّها ترتّب</span>
       <div className="row" style={{ gap: 8, marginTop: 10 }}>
-        <button className="btn l sm" style={{ flex: 1 }} onClick={() => tidy(`${pet.name} رتّبت الشاشة ✨`)}><Icon n="sparkle" />رتّبي يا {pet.name}</button>
+        <button className="btn l sm" style={{ flex: 1 }} onClick={tidyShow}><Icon n="sparkle" />رتّبي يا {pet.name}</button>
         <button className="btn sm pet-dark" style={{ flex: 1 }} onClick={() => hideIn.scrollIntoView({ behavior: 'smooth', block: 'center' })}><Icon n="search" />وين راحت؟</button>
       </div>
     </div>
@@ -193,8 +234,8 @@ export function PetBuddy() {
   const ghost = pet.style === 'ghost';
   const PW = 74; // loaf width on the name
   const LW = ghost ? 96 : 112; // size at the bottom
-  const PLAY = [['ميااو', 'happy'], ['هههه تدغدغني', 'laugh'], ['العب معي!', 'happy'], ['بررر', 'love'], ['مرة ثانية!', 'laugh']];
-  const ANGRY = [['لا تضربني!', 'angry'], ['خلاص عاد!', 'angry'], ['زعلت منك', 'sad'], ['ششش!', 'shock']];
+  const PLAY = [['ميااو', 'happy'], ['هههه تدغدغني', 'joy'], ['العب معي!', 'grin'], ['بررر', 'love'], ['مرة ثانية!', 'grin'], ['هات بوسة', 'kiss']];
+  const ANGRY = [['لا تضربني!', 'pout'], ['خلاص عاد!', 'angry'], ['زعلت منك', 'cry'], ['ششش!', 'weary']];
   const onDown = (e) => {
     const el = e.currentTarget;
     press.current = { long: false, t: setTimeout(() => { press.current.long = true; navigator.vibrate?.(15); const r = el.getBoundingClientRect(); setMenuAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); setMenu(true); }, 500) };

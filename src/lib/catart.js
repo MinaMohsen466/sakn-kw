@@ -18,14 +18,18 @@ export function cuteCat(key, o = {}) {
     <path d="M58 52 C64 34 86 30 96 40 C92 54 76 64 60 66 Z" fill="${c.patch1}"/>
     <path d="M142 50 C136 34 118 32 108 40 C112 52 126 60 144 62 Z" fill="${c.patch2}"/>` : '';
   const X = o.expr || '';
-  const eyes = X === 'laugh' ? `<path d="M62 98 q14 -16 28 0 M110 98 q14 -16 28 0" stroke="${L}" stroke-width="4" stroke-linecap="round" fill="none"/>`
+  const closedUp = `<path d="M62 98 q14 -16 28 0 M110 98 q14 -16 28 0" stroke="${L}" stroke-width="4" stroke-linecap="round" fill="none"/>`;
+  const eyes = X === 'joy' || X === 'grin' || X === 'kiss' ? closedUp
+    : X === 'smirk' ? `<path d="M62 92 h26" stroke="${L}" stroke-width="4" stroke-linecap="round"/><path d="M64 90 C66 98 84 98 86 90Z" fill="#14110F"/><path d="M112 92 h26" stroke="${L}" stroke-width="4" stroke-linecap="round"/><path d="M114 90 C116 98 134 98 136 90Z" fill="#14110F"/>`
+    : X === 'pout' ? `<path d="M62 94 h26 M112 94 h26" stroke="${L}" stroke-width="4.5" stroke-linecap="round"/>`
+    : X === 'laugh' ? `<path d="M62 98 q14 -16 28 0 M110 98 q14 -16 28 0" stroke="${L}" stroke-width="4" stroke-linecap="round" fill="none"/>`
     : X === 'love' ? `<path d="M76 106 C60 94 62 78 72 80 C76 80 76 84 76 86 C76 84 76 80 80 80 C90 78 92 94 76 106Z M124 106 C108 94 110 78 120 80 C124 80 124 84 124 86 C124 84 124 80 128 80 C138 78 140 94 124 106Z" fill="#E5484D" stroke="${L}" stroke-width="2"/>`
     : (o.closed || X === 'sleepy')
     ? `<path d="M64 94 q12 -10 24 0 M112 94 q12 -10 24 0" stroke="${L}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`
     : `<g class="cat-eyes">
       <ellipse cx="76" cy="92" rx="15" ry="17" fill="${L}"/><ellipse cx="124" cy="92" rx="15" ry="17" fill="${L}"/>
       <ellipse cx="76" cy="94" rx="12" ry="14" fill="url(#${id}eye)"/><ellipse cx="124" cy="94" rx="12" ry="14" fill="url(#${id}eye)"/>
-      <ellipse cx="76" cy="95" rx="${X === 'shock' ? 3.5 : 7}" ry="${X === 'shock' ? 5 : 10}" fill="#14110F"/><ellipse cx="124" cy="95" rx="${X === 'shock' ? 3.5 : 7}" ry="${X === 'shock' ? 5 : 10}" fill="#14110F"/>
+      <ellipse cx="76" cy="95" rx="${X === 'shock' || X === 'weary' ? 3.5 : 7}" ry="${X === 'shock' || X === 'weary' ? 5 : 10}" fill="#14110F"/><ellipse cx="124" cy="95" rx="${X === 'shock' || X === 'weary' ? 3.5 : 7}" ry="${X === 'shock' || X === 'weary' ? 5 : 10}" fill="#14110F"/>
       <circle cx="81" cy="86" r="5.5" fill="#fff"/><circle cx="129" cy="86" r="5.5" fill="#fff"/>
       <circle cx="71" cy="101" r="2.4" fill="#fff" opacity=".9"/><circle cx="119" cy="101" r="2.4" fill="#fff" opacity=".9"/>
     </g>`;
@@ -34,7 +38,14 @@ export function cuteCat(key, o = {}) {
     <ellipse cx="56" cy="112" rx="10" ry="6" fill="#FF8FA0" opacity=".45"/><ellipse cx="144" cy="112" rx="10" ry="6" fill="#FF8FA0" opacity=".45"/>
     <path d="M95 108 C95 105 105 105 105 108 C105 111 101 113 100 113 C99 113 95 111 95 108Z" fill="#F07C8E" stroke="${L}" stroke-width="1.2"/>
     <path d="M100 113 v3 M100 116 q-5 6 -10 2 M100 116 q5 6 10 2" stroke="${L}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-    ${o.happy || X === 'laugh' || X === 'love' ? `<path d="M${X === 'laugh' ? '90 118 q10 16 20 0' : '93 119 q7 9 14 0'} Z" fill="#E86B7E" stroke="${L}" stroke-width="1.6"/>` : ''}
+    ${(o.happy && !['joy', 'grin', 'smirk', 'kiss', 'pout', 'cry', 'weary'].includes(X)) || X === 'laugh' || X === 'love' ? `<path d="M${X === 'laugh' ? '90 118 q10 16 20 0' : '93 119 q7 9 14 0'} Z" fill="#E86B7E" stroke="${L}" stroke-width="1.6"/>` : ''}
+    ${X === 'joy' ? `<path d="M86 116 q14 22 28 0 Z" fill="#E86B7E" stroke="${L}" stroke-width="1.8"/><path d="M60 100 C50 104 46 116 52 120 C58 122 62 112 60 100Z M140 100 C150 104 154 116 148 120 C142 122 138 112 140 100Z" fill="#7CC4F0" stroke="${L}" stroke-width="1.4"/>` : ''}
+    ${X === 'grin' ? `<path d="M80 114 q20 18 40 0 Z" fill="#fff" stroke="${L}" stroke-width="2"/><path d="M86 117 v6 M93 119 v7 M100 120 v7 M107 119 v7 M114 117 v6" stroke="${L}" stroke-width="1.2"/>` : ''}
+    ${X === 'smirk' ? `<path d="M92 120 q12 4 18 -6" stroke="${L}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : ''}
+    ${X === 'kiss' ? `<path d="M97 118 q6 -4 6 2 q0 4 -5 4 q5 0 5 4 q0 6 -6 2" stroke="${L}" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M150 62 C142 54 144 46 150 48 C152 49 152 51 152 52 C152 51 152 49 154 48 C160 46 162 54 150 62Z" fill="#E5484D"/>` : ''}
+    ${X === 'cry' ? `<path d="M64 108 C60 124 60 138 68 140 C74 138 72 124 64 108Z" fill="#7CC4F0" stroke="${L}" stroke-width="1.4"/><path d="M136 108 C132 124 132 138 140 140 C146 138 144 124 136 108Z" fill="#7CC4F0" stroke="${L}" stroke-width="1.4"/><path d="M92 126 q8 -8 16 0" stroke="${L}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : ''}
+    ${X === 'pout' ? `<path d="M58 74 L90 86 M142 74 L110 86" stroke="${L}" stroke-width="5" stroke-linecap="round"/><path d="M94 126 q6 -5 12 0" stroke="${L}" stroke-width="2.6" fill="none" stroke-linecap="round"/>` : ''}
+    ${X === 'weary' ? `<path d="M58 70 q14 -8 26 0 M116 70 q14 -8 26 0" stroke="${L}" stroke-width="3.5" fill="none" stroke-linecap="round"/><ellipse cx="100" cy="126" rx="8" ry="11" fill="#5A2230" stroke="${L}" stroke-width="1.6"/><path d="M34 120 q-6 -20 10 -26 M166 120 q6 -20 -10 -26" stroke="${L}" stroke-width="3" fill="none" stroke-linecap="round"/>` : ''}
     ${X === 'angry' ? `<path d="M58 72 L90 82 M142 72 L110 82" stroke="${L}" stroke-width="5" stroke-linecap="round"/><path d="M92 124 q8 -6 16 0" stroke="${L}" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : ''}
     ${X === 'sad' ? `<path d="M60 76 L88 70 M140 76 L112 70" stroke="${L}" stroke-width="3.5" stroke-linecap="round"/><path d="M66 108 C62 116 62 122 67 123 C72 122 71 116 66 108Z" fill="#7CC4F0" stroke="${L}" stroke-width="1.4"/><path d="M93 125 q7 -6 14 0" stroke="${L}" stroke-width="2.2" fill="none" stroke-linecap="round"/>` : ''}
     ${X === 'shock' ? `<ellipse cx="100" cy="124" rx="6" ry="8" fill="#5A2230" stroke="${L}" stroke-width="1.6"/>` : ''}

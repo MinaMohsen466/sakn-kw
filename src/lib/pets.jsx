@@ -33,7 +33,7 @@ export const sleeping = (p) => p.slept_at && Date.now() - new Date(p.slept_at).g
 export function moodOf(p) {
   if (sleeping(p)) return ['نايمة… خلّها ترتاح', 'sleepy'];
   const s = stats(p);
-  if (s.food < 30) return ['جوعانة!', 'sad'];
+  if (s.food < 30) return ['جوعانة!', 'cry'];
   if (s.clean < 30) return ['تبي تتنظف', 'oops'];
   if (s.fun < 30) return ['زهقانة، العب معها', 'sad'];
   if (s.food > 70 && s.fun > 70) return ['مبسوطة ومرتاحة', 'love'];
@@ -41,12 +41,12 @@ export function moodOf(p) {
 }
 export const mood = (p) => moodOf(p)[0];
 
-// the cat's own face as an emoji: happy | laugh | love | sad | angry | shock | oops | sleepy
+// the cat's own face as an emoji, like the classic cat emojis:\n// happy 😺 grin 😸 joy 😹 love 😻 smirk 😼 kiss 😽 weary 🙀 cry 😿 pout 😾, plus sad, angry, shock, oops, sleepy
 export function CatFace({ pet, expr = 'happy', size = 22, className = '' }) {
   const p = pet || {};
   const svg = p.style === 'ghost'
-    ? ghostCat({ w: size, wear: p.wear || [], view: '36 12 128 124' })
-    : cuteCat(p.color || 'orange', { w: size, headOnly: true, expr, happy: expr === 'happy', wear: (p.wear || []).filter((k) => ['cap', 'crown', 'glasses', 'ghutra'].includes(k)) });
+    ? ghostCat({ w: size, view: '36 12 128 124' })
+    : cuteCat(p.color || 'orange', { w: size, headOnly: true, expr, happy: expr === 'happy' });
   return <span className={'cat-face ' + className} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
