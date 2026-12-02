@@ -532,3 +532,29 @@ html,body{overscroll-behavior-y:contain}
 @keyframes ptdust{from{transform:scale(.3);opacity:1}to{transform:scale(1.6) translateY(-10px);opacity:0}}
 .pt-spark{position:absolute;top:10px;right:-6px;color:var(--lime2);font-size:22px;animation:petstar .8s ease-out 2 both}
 .pet-bubble.tidy{left:50%;translate:-50% 0;bottom:calc(100% + 4px);white-space:normal;max-width:240px;animation:petpop .3s cubic-bezier(.3,1.5,.5,1) both}
+/* cat: shadows + claw marks */
+.pet-edge .pet-me{filter:drop-shadow(-5px 6px 5px rgba(8,42,32,.24))}
+.pet-shade{position:absolute;left:50%;bottom:10px;width:130%;height:26px;margin-left:-65%;transform:translateY(50%);border-radius:50%;background:radial-gradient(closest-side,rgba(8,42,32,.55),rgba(8,42,32,.25) 55%,transparent);pointer-events:none;animation:petshade 1.6s cubic-bezier(.25,.8,.3,1) both}
+.pet-edge.nap .pet-shade{bottom:2px;width:96%;margin-left:-44%;height:14px;background:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,.2) 60%,transparent)}
+.pet-edge.nap .pet-me{filter:drop-shadow(-4px 5px 4px rgba(0,0,0,.35))}
+.pet-edge.out .pet-shade{animation:petshadeout .9s ease-in both}
+.pet-edge.landed .pet-shade{animation:none}
+@keyframes petshade{0%{transform:translateY(50%) scale(.4);opacity:0}100%{transform:translateY(50%) scale(1);opacity:1}}
+@keyframes petshadeout{to{transform:translateY(50%) scale(.4);opacity:0}}
+.pet-edge.r-angry .pet-shade{animation:petshadeangry 2.2s ease both}
+@keyframes petshadeangry{8%,48%{transform:translateY(50%) scale(1.15,.9)}58%{transform:translateY(50%) scale(.85);opacity:.7}76%,100%{transform:translateY(50%) scale(1.06);opacity:1}}
+.pet-shade-c{position:fixed;left:0;top:0;z-index:19;height:30px;border-radius:50%;background:radial-gradient(closest-side,rgba(8,42,32,.75),rgba(8,42,32,.3) 55%,transparent);pointer-events:none;opacity:0}
+/* idle clawing: quick paw swipes */
+.pet-edge.clawing .pet-me .catart{animation:petclaw 1s ease-in-out}
+@keyframes petclaw{0%,100%{transform:none}12%,36%,60%{transform:translateY(3px) rotate(-5deg) scale(1.03,.97)}24%,48%,72%{transform:translateY(-2px) rotate(4deg)}}
+.pet-scr-layer{display:contents}
+.pet-scr{position:fixed;z-index:18;pointer-events:none;overflow:visible;transform:translateX(-50%) rotate(var(--r));transform-origin:50% 0;animation:petscrfade 3.2s ease-in var(--d) both}
+.pet-scr.big{animation-duration:4.2s}
+.pet-scr.front{z-index:18}
+.pet-scr path{fill:none;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:petscrdraw .2s cubic-bezier(.2,.7,.3,1) forwards}
+.pet-scr .g{stroke:rgba(8,42,32,.6);stroke-width:2.8}
+.pet-scr .h{stroke:rgba(255,255,255,.85);stroke-width:1}
+.pet-scr.big .g{stroke:rgba(8,42,32,.72);stroke-width:3.6}
+.pet-scr.big .h{stroke-width:1.3}
+@keyframes petscrdraw{to{stroke-dashoffset:0}}
+@keyframes petscrfade{0%{opacity:0}1%,72%{opacity:1}100%{opacity:0}}
