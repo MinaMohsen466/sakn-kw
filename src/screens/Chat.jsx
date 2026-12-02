@@ -37,6 +37,8 @@ export default function Chat() {
   const belongs = (m) => peer ? ((m.user_id === me.user_id && m.to_user === peer) || (m.user_id === peer && m.to_user === me.user_id)) : !m.to_user;
   const [msgs, setMsgs] = useState(null);
   const [votes, setVotes] = useState([]);
+  const [reacts, setReacts] = useState([]);
+  const loadReacts = () => supabase.from('chat_reactions').select('message_id, user_id, emoji').eq('house_id', house.id).then(({ data }) => setReacts(data || []));
   const [urls, setUrls] = useState({});
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(null);
@@ -59,6 +61,15 @@ export default function Chat() {
   const recRef = useRef(null);
   const endRef = useRef(null); const fileRef = useRef(null); const imgRef = useRef(null);
 
+  // one reaction per person per message, like WhatsApp: same emoji again removes it
+  async function react(m, emoji) {
+    const cur = reacts.find((r) => r.message_id === m.id && r.user_id === me.user_id);
+    setReacts((l) => [...l.filter((r) => !(r.message_id === m.id && r.user_id === me.user_id)), ...(cur?.emoji === emoji ? [] : [{ message_id: m.id, user_id: me.user_id, emoji }])]);
+    const { error } = cur?.emoji === emoji
+      ? await supabase.from('chat_reactions').delete().eq('message_id', m.id).eq('user_id', me.user_id)
+      : await supabase.from('chat_reactions').upsert({ message_id: m.id, user_id: me.user_id, house_id: house.id, emoji }, { onConflict: 'message_id,user_id' });
+    if (error) loadReacts();
+  }
   async function load() {
     const base = () => supabase.from('chat_messages').select('*').eq('house_id', house.id);
     const parts = peer
@@ -67,6 +78,7 @@ export default function Chat() {
     setMsgs(parts.flatMap((x) => x.data || []).filter(belongs).sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(-200));
     const { data: v } = await supabase.from('poll_votes').select('*').eq('house_id', house.id);
     setVotes(v || []);
+    loadReacts();
   }
   useEffect(() => {
     load();
@@ -74,6 +86,7 @@ export default function Chat() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${house.id}` }, (p) => belongs(p.new) && setMsgs((l) => l && !l.some((x) => x.id === p.new.id) ? [...l, p.new] : l))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_messages', filter: `house_id=eq.${house.id}` }, (p) => setMsgs((l) => l && l.map((x) => x.id === p.new.id ? { ...x, ...p.new } : x)))
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, (p) => setMsgs((l) => l && l.filter((x) => x.id !== p.old.id)))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reactions', filter: `house_id=eq.${house.id}` }, loadReacts)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes', filter: `house_id=eq.${house.id}` }, () => supabase.from('poll_votes').select('*').eq('house_id', house.id).then(({ data }) => setVotes(data || [])))
       .subscribe();
     window.addEventListener('app:refresh', load);
@@ -272,6 +285,9 @@ export default function Chat() {
                   {m.body && m.kind !== 'poll' && <div className="b-text">{renderBody(m)}</div>}
                   <div className="b-meta">{m.pinned_at && <Icon n="pin" />}{m.edited_at && <span>معدّلة ·</span>}{time(m.created_at)}</div>
                 </div>
+                {(() => { const rs = reacts.filter((r) => r.message_id === m.id); if (!rs.length) return null;
+                  const g = REACTIONS.map((e) => [e, rs.filter((r) => r.emoji === e)]).filter(([, l]) => l.length);
+                  return <div className="b-reacts">{g.map(([e, l]) => <button key={e} className={l.some((r) => r.user_id === me.user_id) ? 'me' : ''} onClick={() => react(m, e)} title={l.map((r) => nameOf(r.user_id)).join('، ')}>{e}{l.length > 1 && <b>{l.length}</b>}</button>)}</div>; })()}
               </div>
             </div>
           );
@@ -279,7 +295,7 @@ export default function Chat() {
         <div ref={endRef} />
       </div>
 
-      {sheet && <MsgSheet m={sheet} mine={sheet.user_id === me.user_id} isAdmin={isAdmin} label={`${nameOf(sheet.user_id)}: ${preview(sheet)}`} onClose={() => setSheet(null)}
+      {sheet && <MsgSheet m={sheet} myReact={reacts.find((r) => r.message_id === sheet.id && r.user_id === me.user_id)?.emoji} onReact={(e) => { react(sheet, e); setSheet(null); }} mine={sheet.user_id === me.user_id} isAdmin={isAdmin} label={`${nameOf(sheet.user_id)}: ${preview(sheet)}`} onClose={() => setSheet(null)}
         onCopy={async () => { try { await navigator.clipboard.writeText(sheet.body || ''); } catch {} setSheet(null); }}
         onEdit={() => { startEdit(sheet); setSheet(null); }} onPin={() => { togglePin(sheet); setSheet(null); }} onDelete={() => { const m = sheet; setSheet(null); remove(m); }} />}
       <div className="composer">
@@ -364,18 +380,20 @@ function NewPoll({ onClose, onSend }) {
   );
 }
 
-function MsgSheet({ m, mine, isAdmin, label, onClose, onCopy, onEdit, onPin, onDelete }) {
+const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+function MsgSheet({ m, mine, isAdmin, label, myReact, onReact, onClose, onCopy, onEdit, onPin, onDelete }) {
   const canEdit = mine && m.kind === 'text';
   const canDel = mine || isAdmin;
   return (
     <div className="msg-sheet-bg" onClick={onClose}>
       <div className="msg-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="react-bar">{REACTIONS.map((e) => <button key={e} className={myReact === e ? 'on' : ''} onClick={() => onReact(e)} aria-label={'تفاعل ' + e}>{e}</button>)}</div>
         <div className="msg-sheet-prev">{label}</div>
         {m.body && m.kind !== 'poll' && <button onClick={onCopy}><span className="ico"><Icon n="copy" /></span>نسخ النص</button>}
         {canEdit && <button onClick={onEdit}><span className="ico"><Icon n="edit" /></span>تعديل الرسالة</button>}
         {isAdmin && <button onClick={onPin}><span className="ico hl"><Icon n="pin" /></span>{m.pinned_at ? 'إلغاء التثبيت' : 'تثبيت الرسالة'}</button>}
         {canDel && <button className="danger" onClick={onDelete}><span className="ico"><Icon n="trash" /></span>حذف الرسالة</button>}
-        {!canEdit && !isAdmin && !canDel && !m.body && <div className="s" style={{ padding: 12, textAlign: 'center' }}>ما في خيارات لهذه الرسالة</div>}
         <button className="cancel" onClick={onClose}>إلغاء</button>
       </div>
     </div>

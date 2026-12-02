@@ -248,3 +248,11 @@ html,body{overscroll-behavior-y:contain}
 .switch i{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:right .2s}
 .switch.on{background:var(--g6)}.switch.on i{right:23px}
 .admin-entry{text-decoration:none;color:inherit;border:1.5px solid var(--lime2)}
+.react-bar{display:flex;justify-content:space-between;background:#fff;border-radius:22px;padding:6px 8px;margin-bottom:8px;box-shadow:0 4px 14px rgba(14,59,46,.08)}
+.react-bar button{font-size:28px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;transition:transform .12s}
+.react-bar button:active{transform:scale(1.25)}.react-bar button.on{background:rgba(168,224,74,.3)}
+.b-reacts{display:flex;gap:4px;margin:-6px 10px 4px;position:relative;z-index:1;flex-wrap:wrap}
+.bubble-row{flex-wrap:wrap}.bubble-row .b-reacts{flex-basis:100%;justify-content:flex-start}.bubble-row.mine .b-reacts{justify-content:flex-end}
+.b-reacts button{display:inline-flex;align-items:center;gap:3px;background:#fff;border:1px solid rgba(14,59,46,.1);border-radius:99px;padding:2px 7px;font-size:14px;box-shadow:0 2px 6px rgba(14,59,46,.08)}
+.b-reacts button.me{border-color:var(--lime2);background:#F3FCE3}.b-reacts b{font-size:11px;color:var(--g8)}
+.msg-sheet .react-bar button{padding:0;width:46px;height:46px;min-height:0;justify-content:center;font-size:28px;border:0;gap:0}

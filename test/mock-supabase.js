@@ -32,7 +32,7 @@ const db = {
   ],
   dm_seed: null,
   poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
-  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
+  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], chat_reactions: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 window.__db = db;
 let n = 0; const id = () => 'id' + (++n);
@@ -49,6 +49,7 @@ function q(table) {
     order() { return api; },
     single() { single = true; return api; },
     insert(p) { op = 'insert'; payload = p; return api; },
+    upsert(p, o) { const keys = (o?.onConflict || 'id').split(','); const arr = Array.isArray(p) ? p : [p]; db[table] = db[table].filter((r) => !arr.some((x) => keys.every((k) => r[k] === x[k]))); op = 'insert'; payload = p; return api; },
     update(p) { op = 'update'; payload = p; return api; },
     delete() { op = 'delete'; return api; },
     then(res, rej) { return Promise.resolve(run()).then(res, rej); },
