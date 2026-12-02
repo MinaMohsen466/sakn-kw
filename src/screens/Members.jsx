@@ -61,6 +61,12 @@ export default function Members() {
           <a href="#/bills"><i><Icon n="file" /></i>الفواتير</a>
           <a href="#/docs"><i><Icon n="archive" /></i>الأوراق</a>
         </div>
+        {isOwner && (
+          <a className="card row admin-entry" href="#/admin">
+            <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="sliders" /></span><div><div className="t">لوحة الأدمن</div><div className="s">نوع التسوية، مين يقفل الحساب، المدراء</div></div></div>
+            <Icon n="chevL" />
+          </a>
+        )}
         {isAdmin && (
           <div className="card">
             <div className="t" style={{ color: 'var(--g8)' }}>إضافة عضو</div>

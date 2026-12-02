@@ -8,7 +8,7 @@ import { Avatar, Header, Icon, PERMS, permOf } from '../lib/ui';
 
 // The signed-in user's own account: name, login phone, email, password, sign out.
 export default function Account() {
-  const { session, house, me, reload } = useHouse();
+  const { session, house, me, reload, isOwner } = useHouse();
   const loginPhone = emailToPhone(session.user.email) || me.phone || '';
   const [name, setName] = useState(me.display_name || '');
   const [room, setRoom] = useState(me.room || '');
@@ -64,7 +64,7 @@ export default function Account() {
     setPw(''); setPw2(''); setCur(''); say('pw', true, 'تم تغيير كلمة السر ✓');
   }
 
-  const myPerms = me.role === 'admin' ? ['كل الصلاحيات (مدير)'] : PERMS.filter((p) => permOf(me, p.k)).map((p) => p.label);
+  const myPerms = isOwner ? ['الأدمن (صاحب السكن)'] : me.role === 'admin' ? ['كل الصلاحيات (مدير)'] : PERMS.filter((p) => permOf(me, p.k)).map((p) => p.label);
 
   return (
     <>
@@ -77,6 +77,13 @@ export default function Account() {
             {myPerms.map((p) => <span key={p} className="pill pd">{p}</span>)}
           </div>
         </div>
+
+        {isOwner && (
+          <a className="card row admin-entry" href="#/admin">
+            <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="sliders" /></span><div><div className="t">لوحة الأدمن</div><div className="s">نوع التسوية، مين يقفل الحساب، المدراء</div></div></div>
+            <Icon n="chevL" />
+          </a>
+        )}
 
         <div className="sec">بياناتي</div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
