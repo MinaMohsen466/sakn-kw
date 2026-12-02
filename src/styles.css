@@ -231,3 +231,5 @@ html,body{overscroll-behavior-y:contain}
 .day-todo .grow{display:flex;flex-direction:column;gap:2px}.day-todo>.i{color:var(--g6);width:18px}.day-todo .ico{width:40px;height:40px;background:linear-gradient(145deg,#D8FF85,#A8E04A);color:var(--g9)}.day-todo .ico.soft{background:rgba(14,59,46,.06);color:var(--g8)}
 .day-today{display:block;width:100%;text-align:right;font:inherit;color:inherit;border:0}.day-last{margin-top:10px;padding-top:10px;border-top:1px solid rgba(14,59,46,.07)}
 .day-soon{display:flex;align-items:center;gap:12px;opacity:.85}
+.card.dim{opacity:.72}
+.pill.pn{background:rgba(14,59,46,.07);color:var(--g8)}

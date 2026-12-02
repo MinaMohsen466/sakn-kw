@@ -18,6 +18,28 @@ function preview(m: any) {
   return (m.body || "").slice(0, 140);
 }
 
+// Tell the receiver that someone recorded a payment to them and it waits for their confirmation.
+async function settlePush(admin: any, uid: string, id: string) {
+  const { data: s } = await admin.from("settlements").select("*").eq("id", id).maybeSingle();
+  if (!s || s.created_by !== uid || s.confirmed) return json({ error: "not yours" }, 403);
+  const [{ data: cfg }, { data: house }, { data: members }, { data: subs }] = await Promise.all([
+    admin.rpc("push_config"),
+    admin.from("houses").select("name").eq("id", s.house_id).single(),
+    admin.from("members").select("user_id, display_name").eq("house_id", s.house_id),
+    admin.from("push_subscriptions").select("*").eq("user_id", s.to_user),
+  ]);
+  webpush.setVapidDetails(cfg.vapid_subject, cfg.vapid_public, cfg.vapid_private);
+  const from = members?.find((x: any) => x.user_id === s.from_user)?.display_name || "عضو";
+  const amt = Number(s.amount).toFixed(3);
+  const payload = JSON.stringify({ title: `💸 ${from} يقول إنه دفع لك · ${house?.name || "سكني"}`, body: `${amt} د.ك ${s.method === "cash" ? "كاش" : "تحويل"} · أكّد الاستلام`, url: "/#/settle", tag: "settle-" + s.id });
+  let sent = 0;
+  await Promise.all((subs || []).map(async (x: any) => {
+    try { await webpush.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, payload, { TTL: 86400, urgency: "high" }); sent++; }
+    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await admin.from("push_subscriptions").delete().eq("endpoint", x.endpoint); }
+  }));
+  return json({ sent });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -26,7 +48,9 @@ Deno.serve(async (req) => {
     const { data: { user } } = await admin.auth.getUser(jwt);
     if (!user) return json({ error: "not signed in" }, 401);
 
-    const { message_id } = await req.json();
+    const body = await req.json();
+    if (body.settlement_id) return await settlePush(admin, user.id, body.settlement_id);
+    const { message_id } = body;
     const { data: m } = await admin.from("chat_messages").select("*").eq("id", message_id).maybeSingle();
     if (!m || m.user_id !== user.id) return json({ error: "not your message" }, 403);
 

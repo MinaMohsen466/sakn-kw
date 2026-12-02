@@ -31,9 +31,9 @@ export function DaySheet({ onClose }) {
 
   // things waiting on me
   const todo = [];
-  const toConfirm = data.settlements.filter((s) => s.confirmed === false && (s.to_user === me.user_id || isAdmin));
+  const toConfirm = data.settlements.filter((s) => s.confirmed === false && s.to_user === me.user_id);
   if (toConfirm.length) todo.push({ icon: 'coins', t: `${toConfirm.length === 1 ? 'تسوية' : toConfirm.length + ' تسويات'} تنتظر تأكيدك`, s: toConfirm.length === 1 ? `${nameOf(toConfirm[0].from_user)} يقول إنه حوّل ${fmt(toConfirm[0].amount)}` : 'أكّد إنك استلمت المبلغ', to: '/settle' });
-  const iWait = data.settlements.filter((s) => s.confirmed === false && s.from_user === me.user_id && !isAdmin);
+  const iWait = data.settlements.filter((s) => s.confirmed === false && s.from_user === me.user_id);
   if (iWait.length) todo.push({ icon: 'refresh', t: 'تحويلك بانتظار التأكيد', s: `${nameOf(iWait[0].to_user)} لسه ما أكّد الاستلام`, to: '/settle', soft: true });
   if (rent && Number(house.rent_amount) > 0) {
     if (house.rent_collector === me.user_id) {

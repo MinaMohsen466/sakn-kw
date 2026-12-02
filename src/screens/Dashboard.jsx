@@ -35,6 +35,10 @@ export default function Dashboard() {
   const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
   const paidMonth = {}; monthEx.forEach((e) => { paidMonth[e.paid_by] = (paidMonth[e.paid_by] || 0) + toFils(e.amount); });
   const myBal = balances[me.user_id] || 0;
+  // my real share this month: what I was included in, plus my part of the rent
+  const monthIds = new Set(monthEx.map((e) => e.id));
+  const myShareF = data.splits.filter((s) => s.user_id === me.user_id && monthIds.has(s.expense_id)).reduce((a, s) => a + toFils(s.share), 0)
+    + (active.some((x) => x.user_id === me.user_id) && active.length ? rentF / active.length : 0);
   const cats = {}; monthEx.forEach((e) => { cats[e.category] = (cats[e.category] || 0) + toFils(e.amount); });
   if (rentF) cats.__rent = rentF;
   const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
@@ -71,7 +75,7 @@ export default function Dashboard() {
             <a className="pill pd" href={`#/summary?m=${isoDate(m)}`} style={{ textDecoration: 'none', padding: '6px 10px' }}><Icon n="chart" />ملخص الشهر</a>
           </div>
           <div className="big" style={{ marginTop: 6 }}>{fmt(totalFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
-          <div className="s" style={{ marginTop: 2 }}>{rentF > 0 ? 'مع الإيجار · ' : ''}حصة كل عضو <b style={{ color: '#fff' }}>{fmt(active.length ? totalFils / active.length / 1000 : 0)}</b> · {active.length} أعضاء</div>
+          <div className="s" style={{ marginTop: 2 }}>{rentF > 0 ? 'مع الإيجار · ' : ''}حصتك <b style={{ color: '#fff' }}>{fmt(myShareF / 1000)}</b> · {active.length} أعضاء</div>
           <div className="row" style={{ marginTop: 16, gap: 10 }}>
             <button className="btn l sm" style={{ flex: 1, ...(myBal < 0 ? { background: '#FCE5E6', color: 'var(--red)', boxShadow: 'none' } : {}) }} onClick={() => go('/settle')}>
               {myBal === 0 ? 'حسابك مصفّى ✓' : <>{myBal > 0 ? 'لك' : 'عليك'} <span dir="ltr">{fmt(Math.abs(myBal) / 1000, { cur: false })}</span></>}

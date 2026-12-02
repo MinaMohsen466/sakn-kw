@@ -79,7 +79,7 @@ const session = AS ? { user: { id: U2, email: '96550002222@phone.sakn-kw.app', u
 export const SUPABASE_URL = 'mock';
 export const supabase = {
   from: q,
-  rpc: async (fn) => { if (fn === 'verify_me') { const m = db.members.find((x) => x.user_id === session.user.id); if (m) m.verified_at = new Date().toISOString(); return { data: null, error: null }; } return { data: H, error: null }; },
+  rpc: async (fn, a) => { if (fn === 'add_expense') { const id = 'e' + Date.now(); db.expenses.unshift({ id, house_id: a.p_house, amount: a.p_amount, category: a.p_category, title: a.p_title, paid_by: a.p_paid_by, spent_on: a.p_spent_on, receipt_path: a.p_receipt, created_by: session.user.id, created_at: new Date().toISOString() }); a.p_splits.forEach((x) => db.expense_splits.push({ expense_id: id, ...x })); return { data: id, error: null }; } if (fn === 'verify_me') { const m = db.members.find((x) => x.user_id === session.user.id); if (m) m.verified_at = new Date().toISOString(); return { data: null, error: null }; } return { data: H, error: null }; },
   channel: () => { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel: () => {},
   functions: { invoke: async (_n, { body }) => { if (_n === 'push-notify') return { data: { sent: 0 }, error: null }; if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9', verified_at: null }); return { data: { temp_password: '482913' }, error: null }; } },
   auth: {

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
-import { computeBalances, minimalTransfers } from '../lib/balances';
+import { directTransfers } from '../lib/balances';
 import { fmt, isoDate, monthLabel, monthStart, shortDate, splitFils, toFils } from '../lib/money';
 import { Avatar, CatIcon, catOf, Header, Icon, waLink } from '../lib/ui';
 
 // Monthly report: what was spent, who paid, each member's share, rent status, open balances.
 export default function Summary() {
-  const { house, active, members, data, nameOf, memberOf, rentFor } = useHouse();
+  const { house, active, members, me, data, nameOf, memberOf, rentFor } = useHouse();
   const [m, setM] = useState(() => { const p = new URLSearchParams(location.hash.split('?')[1]).get('m'); return p ? new Date(p + 'T00:00') : monthStart(); });
   const [pays, setPays] = useState([]);
   const month = isoDate(m);
@@ -32,8 +32,9 @@ export default function Summary() {
     return { ex, exF, rentF, per, catList, top, total: exF + rentF };
   }, [data, m, active, rentFor]);
 
-  const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
-  const transfers = minimalTransfers(balances);
+  const transfers = useMemo(() => directTransfers(data.expenses, data.splits, data.settlements), [data]);
+  const rentEach = active.length ? r.rentF / active.length : 0;
+  const myShare = (r.per[me.user_id]?.share || 0) + (active.some((x) => x.user_id === me.user_id) ? rentEach : 0);
   const payOf = (uid) => pays.find((p) => p.user_id === uid);
   const rentPaid = pays.filter((p) => p.status === 'confirmed').reduce((a, p) => a + toFils(p.amount), 0);
   const ids = Object.keys(r.per).filter((u) => active.some((x) => x.user_id === u) || r.per[u].paid || r.per[u].share);
@@ -41,7 +42,6 @@ export default function Summary() {
   const text = [
     `ملخص ${house.name} · ${monthLabel(m)}`,
     `الإجمالي: ${fmt(r.total / 1000)}${r.rentF ? ` (مصاريف ${fmt(r.exF / 1000, { cur: false })} + إيجار ${fmt(r.rentF / 1000, { cur: false })})` : ''}`,
-    `حصة كل عضو تقريباً: ${fmt(active.length ? r.total / active.length / 1000 : 0)}`,
     '',
     'حسب الفئة:',
     ...r.catList.map(([c, f]) => `• ${catOf(c).label}: ${fmt(f / 1000, { cur: false })}`),
@@ -70,7 +70,7 @@ export default function Summary() {
           <div className="row" style={{ marginTop: 10, gap: 8, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
             <span className="pill pd">مصاريف {fmt(r.exF / 1000, { cur: false })}</span>
             {r.rentF > 0 && <span className="pill pd">إيجار {fmt(r.rentF / 1000, { cur: false })}</span>}
-            <span className="pill pl">لكل عضو ≈ {fmt(active.length ? r.total / active.length / 1000 : 0, { cur: false })}</span>
+            <span className="pill pl">حصتك {fmt(myShare / 1000, { cur: false })}</span>
           </div>
           <div className="s" style={{ marginTop: 8 }}>{r.ex.length} مصروف · {active.length} أعضاء</div>
         </div>

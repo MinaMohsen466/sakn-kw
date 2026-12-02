@@ -2,46 +2,50 @@ import { ask, notify } from '../lib/dialog';
 import { useMemo, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
-import { computeBalances, minimalTransfers } from '../lib/balances';
-import { fmt, shortDate } from '../lib/money';
-import { Avatar, Header, Icon, waLink, WaButton } from '../lib/ui';
+import { computeBalances, directTransfers } from '../lib/balances';
+import { fmt, shortDate, toFils } from '../lib/money';
+import { AmountInput, Avatar, FilePick, Header, Icon, Sheet, waLink, WaButton } from '../lib/ui';
+import { openReceipt, uploadReceipt, uploadErrorText } from '../lib/receipts';
+import { notifySettle } from '../lib/push';
 
+// Who owes whom, straight from the expenses: each member pays the person who paid for
+// what they shared. Only the receiver can mark money as received. Anyone else records it
+// as waiting (with a transfer receipt, or as cash), and the receiver confirms it.
 export default function Settle() {
   const { house, members, me, isAdmin, data, reload, nameOf, memberOf, phoneOf } = useHouse();
-  const [busy, setBusy] = useState(null);
+  const [pay, setPay] = useState(null); // transfer being recorded
+  const transfers = useMemo(() => directTransfers(data.expenses, data.splits, data.settlements), [data]);
   const { balances } = useMemo(() => computeBalances(members, data.expenses, data.splits, data.settlements), [members, data]);
-  const transfers = minimalTransfers(balances);
-  const n = Object.values(balances).filter((b) => b).length;
-  // The receiver (or an admin) records a payment as done. If the payer records it,
-  // it waits until the receiver confirms they actually got the money.
+  const myBal = balances[me.user_id] || 0;
   const pending = data.settlements.filter((s) => s.confirmed === false);
   const settled = data.settlements.filter((s) => s.confirmed !== false);
-  async function markPaid(t, i) {
-    const iAmPayerOnly = t.from === me.user_id && t.to !== me.user_id && !isAdmin;
-    if (!await ask(iAmPayerOnly ? `حوّلت ${fmt(t.fils / 1000)} إلى ${nameOf(t.to)}؟\nبيوصل له طلب يأكد إنه استلم المبلغ.` : `تأكيد أن ${nameOf(t.from)} حوّل ${fmt(t.fils / 1000)} إلى ${nameOf(t.to)}؟`)) return;
-    setBusy(i);
-    const { error } = await supabase.from('settlements').insert({ house_id: house.id, from_user: t.from, to_user: t.to, amount: t.fils / 1000, confirmed: !iAmPayerOnly });
-    if (error) notify(error.message);
-    await reload(); setBusy(null);
-  }
+  const pendingF = (from, to) => pending.filter((s) => s.from_user === from && s.to_user === to).reduce((a, s) => a + toFils(s.amount), 0);
+  const mine = (t) => t.from === me.user_id || t.to === me.user_id;
+  const list = [...transfers].sort((a, b) => mine(b) - mine(a));
+
   async function confirm(s, ok) {
-    if (!ok && !await ask(`ما وصلك المبلغ من ${nameOf(s.from_user)}؟ بنلغي التسجيل.`, { danger: true, ok: 'ما وصلني' })) return;
+    if (!ok && !await ask(`ما وصلك ${fmt(s.amount)} من ${nameOf(s.from_user)}؟\nبينلغي التسجيل ويرجع المبلغ دين عليه.`, { danger: true, ok: 'ما وصلني' })) return;
     const { error } = ok ? await supabase.from('settlements').update({ confirmed: true }).eq('id', s.id) : await supabase.from('settlements').delete().eq('id', s.id);
     if (error) notify(error.message);
     reload();
   }
-  async function undo(s) { if (await ask('إلغاء هذه التسوية؟')) { await supabase.from('settlements').delete().eq('id', s.id); reload(); } }
+  async function undo(s) { if (await ask('إلغاء هذا التسجيل؟')) { const { error } = await supabase.from('settlements').delete().eq('id', s.id); if (error) notify(error.message); reload(); } }
   const share = `تسوية ${house.name} 🏠\n` + transfers.map((t) => `• ${nameOf(t.from)} ← ${nameOf(t.to)}: ${fmt(t.fils / 1000)}`).join('\n');
+  const proof = (s) => s.receipt_path
+    ? <button className="pill pl" onClick={() => openReceipt(s.receipt_path)}><Icon n="receipt" />الإيصال</button>
+    : <span className="pill pn">{s.method === 'cash' ? 'كاش' : 'بدون إيصال'}</span>;
+
   return (
     <>
       <Header title="التسويات" onBack={() => history.back()} />
       <div className="content">
         <div className="card" style={{ textAlign: 'center' }}>
-          {transfers.length ? <>
-            <div className="t" style={{ color: 'var(--g8)' }}>{transfers.length} {transfers.length === 1 ? 'تحويل واحد' : 'تحويلات فقط'} لتصفية الحسابات</div>
-            {n > 2 && <div className="s">أقل عدد ممكن من التحويلات بين الأعضاء</div>}
-          </> : <div className="t pos">كل الحسابات مصفّاة ✓</div>}
+          {myBal < 0 ? <><div className="s">عليك إجمالاً</div><div className="t neg" style={{ fontSize: 24 }}>{fmt(-myBal / 1000)}</div></>
+            : myBal > 0 ? <><div className="s">لك عند الشباب</div><div className="t pos" style={{ fontSize: 24 }}>{fmt(myBal / 1000)}</div></>
+            : <div className="t pos">حسابك مصفّى ✓</div>}
+          <div className="s" style={{ marginTop: 6 }}>كل واحد يدفع للي دفع عنه مباشرة</div>
         </div>
+
         {pending.length > 0 && <>
           <div className="sec">بانتظار تأكيد الاستلام</div>
           {pending.map((s) => (
@@ -50,50 +54,108 @@ export default function Settle() {
                 <div className="row" style={{ justifyContent: 'flex-start', gap: 6 }}><Avatar m={memberOf(s.from_user)} size="sm" /><span className="s">←</span><Avatar m={memberOf(s.to_user)} size="sm" /></div>
                 <b dir="ltr">{fmt(s.amount)}</b>
               </div>
-              {(s.to_user === me.user_id || isAdmin)
-                ? <div className="row" style={{ marginTop: 10, gap: 6 }}><span className="s grow">{nameOf(s.from_user)} يقول إنه حوّل المبلغ</span><button className="btn sm l" onClick={() => confirm(s, true)}><Icon n="check" />استلمت</button><button className="btn sm o" style={{ color: 'var(--red)' }} onClick={() => confirm(s, false)}>ما وصلني</button></div>
+              <div className="row" style={{ marginTop: 8, justifyContent: 'flex-start', gap: 6, flexWrap: 'wrap' }}>
+                {proof(s)}<span className="s">{shortDate(s.created_at)}{s.created_by !== s.from_user ? ` · سجّله ${nameOf(s.created_by)}` : ''}</span>
+              </div>
+              {s.note && <div className="s" style={{ marginTop: 6 }}>"{s.note}"</div>}
+              {s.to_user === me.user_id
+                ? <div className="row" style={{ marginTop: 10, gap: 6 }}><span className="s grow">{nameOf(s.from_user)} يقول إنه دفع لك</span><button className="btn sm l" onClick={() => confirm(s, true)}><Icon n="check" />استلمت</button><button className="btn sm o" style={{ color: 'var(--red)' }} onClick={() => confirm(s, false)}>ما وصلني</button></div>
                 : <div className="row" style={{ marginTop: 10 }}><span className="pill pa">بانتظار تأكيد {nameOf(s.to_user)}</span>{s.created_by === me.user_id && <button className="s" onClick={() => undo(s)}>إلغاء</button>}</div>}
             </div>
           ))}
         </>}
-        {transfers.map((t, i) => {
-          const waitingFor = pending.some((s) => s.from_user === t.from && s.to_user === t.to);
-          const can = !waitingFor && (t.from === me.user_id || t.to === me.user_id || isAdmin);
+
+        {list.length > 0 && <div className="sec">المطلوب دفعه</div>}
+        {list.map((t) => {
+          const wait = pendingF(t.from, t.to);
+          const left = t.fils - wait;
           return (
-            <div className="card" key={i}>
+            <div className={'card' + (mine(t) ? '' : ' dim')} key={t.from + t.to}>
               <div className="row">
                 <Avatar m={memberOf(t.from)} />
                 <div style={{ flex: 1, textAlign: 'center' }}>
                   <div className="t" style={{ fontSize: 22, color: 'var(--g8)' }}>{fmt(t.fils / 1000)}</div>
-                  <div className="s">يحوّل إلى ←</div>
+                  <div className="s">يدفع إلى ←</div>
                   <svg width="100%" height="8" style={{ maxWidth: 140 }}><line x1="0" y1="4" x2="100%" y2="4" stroke="#A8E04A" strokeWidth="2.5" strokeDasharray="5 6" /></svg>
                 </div>
                 <Avatar m={memberOf(t.to)} />
               </div>
               <div className="row" style={{ marginTop: 12 }}>
-                <span className="pill pa">{waitingFor ? 'بانتظار تأكيد الاستلام' : 'بانتظار الدفع'}</span>
+                <span className={'pill ' + (wait ? 'pa' : 'pr')}>{wait ? (left > 0 ? `${fmt(wait / 1000, { cur: false })} بانتظار التأكيد` : 'بانتظار التأكيد') : 'لم يُدفع'}</span>
                 <div className="row" style={{ gap: 6 }}>
                   {t.to === me.user_id && <WaButton phone={phoneOf(t.from)} label="تذكير" text={`هلا ${nameOf(t.from)} 👋\nتذكير بتسوية ${house.name}: عليك ${fmt(t.fils / 1000)} لي.\n${location.origin}/#/settle`} />}
-                  {can && <button className="btn sm l" disabled={busy === i} onClick={() => markPaid(t, i)}><Icon n="check" />تم الدفع</button>}
+                  {left > 0 && t.to === me.user_id && <button className="btn sm l" onClick={() => setPay({ ...t, left, received: true })}><Icon n="check" />استلمت</button>}
+                  {left > 0 && t.to !== me.user_id && (t.from === me.user_id || isAdmin) && <button className="btn sm l" onClick={() => setPay({ ...t, left })}><Icon n="check" />{t.from === me.user_id ? 'دفعت' : 'تسجيل دفع'}</button>}
                 </div>
               </div>
             </div>
           );
         })}
+        {!transfers.length && <div className="card" style={{ textAlign: 'center' }}><div className="t pos">كل الحسابات مصفّاة ✓</div></div>}
         {transfers.length > 0 && <a className="btn o" href={waLink(share)} target="_blank"><Icon n="chat" />مشاركة على الواتساب</a>}
+
         {settled.length > 0 && <>
           <div className="sec">تسويات سابقة</div>
           <div className="card" style={{ padding: '6px 16px' }}>
-            {settled.slice(0, 30).map((s) => (
+            {settled.slice(0, 40).map((s) => (
               <div className="li" key={s.id}>
-                <div className="grow"><div className="row" style={{ justifyContent: 'flex-start', gap: 6 }}><Avatar m={memberOf(s.from_user)} size="sm" /><span className="s">←</span><Avatar m={memberOf(s.to_user)} size="sm" /></div><div className="s">{shortDate(s.created_at)}</div></div>
+                <div className="grow">
+                  <div className="row" style={{ justifyContent: 'flex-start', gap: 6 }}><Avatar m={memberOf(s.from_user)} size="sm" /><span className="s">←</span><Avatar m={memberOf(s.to_user)} size="sm" /></div>
+                  <div className="row" style={{ justifyContent: 'flex-start', gap: 6, marginTop: 4 }}>{proof(s)}<span className="s">{shortDate(s.created_at)}</span></div>
+                </div>
                 <div className="pos" dir="ltr">{fmt(s.amount, { cur: false })}</div>
-                {s.created_by === me.user_id && <button className="s" onClick={() => undo(s)}>إلغاء</button>}
+                {s.created_by === me.user_id && s.to_user === me.user_id && <button className="s" onClick={() => undo(s)}>إلغاء</button>}
               </div>
             ))}
           </div>
         </>}
       </div>
+      {pay && <PaySheet t={pay} onClose={() => setPay(null)} onDone={() => { setPay(null); reload(); }} />}
     </>
+  );
+}
+
+function PaySheet({ t, onClose, onDone }) {
+  const { house, me, nameOf } = useHouse();
+  const [amount, setAmount] = useState((t.left / 1000).toFixed(3));
+  const [method, setMethod] = useState('transfer');
+  const [file, setFile] = useState(null);
+  const [note, setNote] = useState('');
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const f = toFils(amount);
+  const needProof = !t.received && method === 'transfer';
+
+  async function save() {
+    setErr('');
+    if (!f) return setErr('اكتب المبلغ');
+    if (f > t.left) return setErr(`أكثر من المطلوب (${fmt(t.left / 1000)})`);
+    if (needProof && !file) return setErr('ارفق صورة إيصال التحويل، أو اختر كاش');
+    setBusy(true);
+    try {
+      const receipt_path = file ? await uploadReceipt(house.id, 'settle', file) : null;
+      const { data: row, error } = await supabase.from('settlements').insert({ house_id: house.id, from_user: t.from, to_user: t.to, amount: f / 1000, method, receipt_path, note: note.trim() || null, confirmed: !!t.received }).select('id').single();
+      if (error) throw error;
+      if (!t.received) notifySettle(row.id);
+      onDone();
+    } catch (e) { setErr(uploadErrorText(e)); setBusy(false); }
+  }
+
+  return (
+    <Sheet title={t.received ? `استلمت من ${nameOf(t.from)}` : t.from === me.user_id ? `دفعت إلى ${nameOf(t.to)}` : `${nameOf(t.from)} دفع إلى ${nameOf(t.to)}`} onClose={onClose}>
+      <div className="card" style={{ textAlign: 'center', padding: 14 }}>
+        <div className="lbl">المبلغ</div>
+        <AmountInput value={amount} onChange={setAmount} />
+        <span className="pill pl">المطلوب {fmt(t.left / 1000)}</span>
+      </div>
+      <div className="seg">
+        <button className={method === 'transfer' ? 'on' : ''} onClick={() => setMethod('transfer')}>تحويل بنكي</button>
+        <button className={method === 'cash' ? 'on' : ''} onClick={() => setMethod('cash')}>كاش</button>
+      </div>
+      {method === 'transfer' && <FilePick file={file} onChange={setFile} label="صورة إيصال التحويل" hint={needProof ? 'مطلوب · لقطة شاشة من تطبيق البنك' : 'اختياري'} />}
+      <input className="inp" placeholder="ملاحظة (اختياري)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+      {!t.received && <div className="banner info"><Icon n="bell" />بيوصل إلى {nameOf(t.to)} طلب يأكد إنه استلم المبلغ، وما ينحسب إلا بعد تأكيده</div>}
+      {err && <div className="err">{err}</div>}
+      <button className="btn l" disabled={busy} onClick={save}>{busy ? 'جاري الحفظ...' : <><Icon n="check" />{t.received ? 'تأكيد الاستلام' : 'إرسال للتأكيد'}</>}</button>
+    </Sheet>
   );
 }

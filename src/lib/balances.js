@@ -20,3 +20,22 @@ export function minimalTransfers(balances) {
   }
   return out;
 }
+
+// Direct debts: each member owes the person who actually paid for what they shared.
+// Debts between the same two people cancel out, and confirmed settlements pay them down.
+// This keeps every transfer between people who really shared something.
+export function directTransfers(expenses, splits, settlements) {
+  const paidBy = Object.fromEntries(expenses.map((e) => [e.id, e.paid_by]));
+  const net = {}; // key "a|b" with a<b: positive means a owes b
+  const add = (from, to, f) => {
+    if (!from || !to || from === to || !f) return;
+    const [a, b, s] = from < to ? [from, to, 1] : [to, from, -1];
+    net[a + '|' + b] = (net[a + '|' + b] || 0) + s * f;
+  };
+  splits.forEach((s) => add(s.user_id, paidBy[s.expense_id], toFils(s.share)));
+  settlements.filter((s) => s.confirmed !== false).forEach((s) => add(s.to_user, s.from_user, toFils(s.amount)));
+  return Object.entries(net).filter(([, f]) => f).map(([k, f]) => {
+    const [a, b] = k.split('|');
+    return f > 0 ? { from: a, to: b, fils: f } : { from: b, to: a, fils: -f };
+  }).sort((x, y) => y.fils - x.fils);
+}

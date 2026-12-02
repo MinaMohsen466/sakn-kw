@@ -32,11 +32,9 @@ export default function AddExpense() {
     setBusy(true);
     try {
       const receipt_path = file ? await uploadReceipt(house.id, 'expenses', file) : null;
-      const { data: ex, error } = await supabase.from('expenses').insert({ house_id: house.id, amount: total / 1000, category: cat, title: title.trim() || null, paid_by: payer, spent_on: date, receipt_path, recurring_id: pre?.recurring_id || null }).select().single();
+      const splits = active.map((m, i) => ({ user_id: m.user_id, share: shares[i] / 1000 })).filter((r) => r.share > 0);
+      const { error } = await supabase.rpc('add_expense', { p_house: house.id, p_amount: total / 1000, p_category: cat, p_title: title.trim() || null, p_paid_by: payer, p_spent_on: date, p_receipt: receipt_path, p_recurring: pre?.recurring_id || null, p_splits: splits });
       if (error) throw error;
-      const rows = active.map((m, i) => ({ expense_id: ex.id, user_id: m.user_id, share: shares[i] / 1000 })).filter((r) => r.share > 0);
-      const { error: e2 } = await supabase.from('expense_splits').insert(rows);
-      if (e2) { await supabase.from('expenses').delete().eq('id', ex.id); throw e2; }
       sessionStorage.removeItem('prefill');
       await reload(); history.back();
     } catch (e) { setErr(e.message); setBusy(false); }
