@@ -230,7 +230,7 @@ html,body{overscroll-behavior-y:contain}
 .day-todo{display:flex;align-items:center;gap:12px;width:100%;padding:10px;background:none;border:0;text-align:right;font:inherit;color:inherit;border-radius:14px}.day-todo+.day-todo{border-top:1px solid rgba(14,59,46,.07)}
 .day-todo .grow{display:flex;flex-direction:column;gap:2px}.day-todo>.i{color:var(--g6);width:18px}.day-todo .ico{width:40px;height:40px;background:linear-gradient(145deg,#D8FF85,#A8E04A);color:var(--g9)}.day-todo .ico.soft{background:rgba(14,59,46,.06);color:var(--g8)}
 .day-today{display:block;width:100%;text-align:right;font:inherit;color:inherit;border:0}.day-last{margin-top:10px;padding-top:10px;border-top:1px solid rgba(14,59,46,.07)}
-.day-soon{display:flex;align-items:center;gap:12px;opacity:.85}
+.day-soon{display:flex;align-items:center;gap:12px;width:100%;border:0;font:inherit;color:inherit}
 .card.dim{opacity:.72}
 .pill.pn{background:rgba(14,59,46,.07);color:var(--g8)}
 .pool{display:flex;flex-direction:column;gap:10px;background:rgba(14,59,46,.04);border:1px solid rgba(14,59,46,.07);border-radius:24px;padding:12px}
@@ -256,3 +256,12 @@ html,body{overscroll-behavior-y:contain}
 .b-reacts button{display:inline-flex;align-items:center;gap:3px;background:#fff;border:1px solid rgba(14,59,46,.1);border-radius:99px;padding:2px 7px;font-size:14px;box-shadow:0 2px 6px rgba(14,59,46,.08)}
 .b-reacts button.me{border-color:var(--lime2);background:#F3FCE3}.b-reacts b{font-size:11px;color:var(--g8)}
 .msg-sheet .react-bar button{padding:0;width:46px;height:46px;min-height:0;justify-content:center;font-size:28px;border:0;gap:0}
+.chore{display:flex;align-items:center;gap:12px}.chore.mine{border:1.5px solid var(--lime2)}.chore.done{opacity:.7}.chore.done .ico{background:#E6F6D3;color:var(--g6)}
+.chore-week{padding:8px 6px;overflow-x:auto}
+.chore-week table{width:100%;border-collapse:separate;border-spacing:3px;font-size:11.5px}
+.chore-week th{font-weight:800;color:var(--muted);padding:4px 2px;white-space:nowrap}
+.chore-week th.now{color:var(--g8)}
+.chore-week tbody th{text-align:right;color:var(--g8);display:flex;align-items:center;gap:4px;max-width:96px}.chore-week tbody th span{overflow:hidden;text-overflow:ellipsis}.chore-week tbody th .i{width:15px;height:15px;flex-shrink:0}
+.chore-week td{text-align:center;padding:7px 2px;border-radius:9px;background:rgba(14,59,46,.04);font-weight:700;color:var(--g8);white-space:nowrap}
+.chore-week td.now{background:rgba(14,59,46,.09)}.chore-week td.me{background:linear-gradient(145deg,#D8FF85,#A8E04A);color:var(--g9)}.chore-week td.ok{color:var(--g6)}
+.ic.sm{width:34px;height:34px}

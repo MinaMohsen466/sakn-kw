@@ -1,7 +1,7 @@
 // In-memory mock of the subset of supabase-js used by the app, for UI smoke tests.
 const U1 = 'u1', U2 = 'u2', U3 = 'u3', H = 'h1';
 const db = {
-  houses: [{ id: H, settle_mode: localStorage.getItem('mockPool') ? 'pool' : 'direct', close_by: 'admins', require_proof: true, name: 'شقة السالمية', invite_code: 'abc12345', rent_amount: 850, rent_due_day: 1, rent_collector: U1, created_by: U1 }],
+  houses: [{ id: H, settle_mode: localStorage.getItem('mockPool') ? 'pool' : 'direct', show_chores: true, close_by: 'admins', require_proof: true, name: 'شقة السالمية', invite_code: 'abc12345', rent_amount: 850, rent_due_day: 1, rent_collector: U1, created_by: U1 }],
   members: [
     { house_id: H, user_id: U1, display_name: 'مينا', role: 'admin', phone: '96550001111', rent_weight: 1, room: '1', active: true, joined_at: '1' },
     { house_id: H, user_id: U2, display_name: 'أحمد', role: 'member', phone: '96550002222', rent_weight: 1, room: '2', active: true, joined_at: '2' },
@@ -32,7 +32,7 @@ const db = {
   ],
   dm_seed: null,
   poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
-  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], chat_reactions: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
+  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], chat_reactions: [], chores: [], chore_done: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 window.__db = db;
 let n = 0; const id = () => 'id' + (++n);
@@ -44,6 +44,7 @@ function q(table) {
     is(k, v) { filters.push((r) => (r[k] ?? null) === v); return api; },
     neq(k, v) { filters.push((r) => r[k] !== v); return api; },
     gt(k, v) { filters.push((r) => r[k] > v); return api; },
+    gte(k, v) { filters.push((r) => r[k] >= v); return api; },
     limit() { return api; },
     in(k, vs) { filters.push((r) => vs.includes(r[k])); return api; },
     order() { return api; },
@@ -58,6 +59,8 @@ function q(table) {
     const t = db[table];
     if (op === 'insert') {
       const arr = (Array.isArray(payload) ? payload : [payload]).map((p) => ({ id: id(), created_at: new Date().toISOString(), created_by: U1, by_user: U1, ...p }));
+      if (table === 'chores') arr.forEach((r) => { r.active = r.active ?? true; });
+      if (table === 'chore_done') arr.forEach((r) => { r.user_id = r.user_id || U1; });
       if (table === 'period_payments') arr.forEach((r) => { r.user_id = r.user_id || U1; r.status = r.kind === 'pay' ? 'pending' : 'confirmed'; });
       t.push(...arr); return { data: single ? arr[0] : arr, error: null };
     }

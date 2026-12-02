@@ -3,6 +3,7 @@ import { useHouse, go } from '../App';
 import { supabase } from './supabase';
 import { fmt, isoDate, toFils, monthStart } from './money';
 import { houseState } from './balances';
+import { doneOn, turnOn } from './chores';
 import { Icon, Sheet, catOf } from './ui';
 
 const DAY = 864e5;
@@ -12,10 +13,15 @@ export function DaySheet({ onClose }) {
   const { house, me, isAdmin, members, data, nameOf } = useHouse();
   const [now, setNow] = useState(() => new Date());
   const [rent, setRent] = useState(null);
+  const [chores, setChores] = useState([]);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30e3); return () => clearInterval(t); }, []);
   useEffect(() => {
     supabase.from('rent_payments').select('user_id, status').eq('house_id', house.id).eq('month', isoDate(monthStart()))
       .then(({ data }) => setRent(data || []));
+    if (house.show_chores) Promise.all([
+      supabase.from('chores').select('*').eq('house_id', house.id).eq('active', true).order('created_at'),
+      supabase.from('chore_done').select('*').eq('house_id', house.id).eq('due_date', isoDate(new Date())),
+    ]).then(([c, d]) => setChores((c.data || []).map((x) => ({ c: x, who: turnOn(x, new Date()), d: doneOn(d.data || [], x, new Date()) })).filter((x) => x.who)));
   }, [house.id]);
 
   // time left in the day
@@ -55,6 +61,7 @@ export function DaySheet({ onClose }) {
       if (n) todo.push({ icon: 'check', t: `${n === 1 ? 'دفعة' : n + ' دفعات'} تنتظر تأكيدك`, s: 'افتح التسويات وراجع الإيصالات', to: '/settle' });
     });
   }
+  chores.filter((x) => x.who === me.user_id && !x.d).forEach((x) => todo.push({ icon: x.c.icon, t: `دورك اليوم: ${x.c.name}`, s: 'لما تخلّص اضغط خلّصت', to: '/chores' }));
   const joins = isAdmin ? members.filter((m) => m.pending) : [];
   if (joins.length) todo.push({ icon: 'users', t: `${joins.length === 1 ? 'طلب انضمام' : joins.length + ' طلبات انضمام'}`, s: joins.length === 1 ? `${joins[0].display_name} يبي ينضم للسكن` : 'وافق أو ارفض من صفحة الأعضاء', to: '/members' });
 
@@ -104,11 +111,19 @@ export function DaySheet({ onClose }) {
         {last && <div className="s day-last">آخر مصروف: <b>{last.title || catOf(last.category).label}</b> · {fmt(last.amount)} · {nameOf(last.paid_by)}</div>}
       </button>
 
-      <div className="card day-soon">
-        <span className="ico"><Icon n="broom" /></span>
-        <div className="grow"><div className="t">دور التنظيف والطبخ</div><div className="s">قريباً تعرف هنا مين عليه الدور اليوم</div></div>
-        <span className="pill pa">قريباً</span>
-      </div>
+      {house.show_chores && <>
+        <div className="sec" style={{ margin: '4px 2px 0' }}>مهام اليوم</div>
+        {chores.length ? (
+          <button className="card day-today" style={{ padding: '4px 14px' }} onClick={() => open('/chores')}>
+            {chores.map(({ c, who, d }) => (
+              <div className="li" key={c.id}>
+                <span className={'ico' + (who === me.user_id && !d ? ' hl' : '')}><Icon n={c.icon} /></span>
+                <div className="grow"><div className="t">{c.name}</div><div className="s">{d ? `خلّصها ${nameOf(d.user_id)} ✓` : who === me.user_id ? 'دورك اليوم' : `الدور على ${nameOf(who)}`}</div></div>
+              </div>
+            ))}
+          </button>
+        ) : <button className="card day-soon" onClick={() => open('/chores')}><span className="ico"><Icon n="broom" /></span><div className="grow" style={{ textAlign: 'right' }}><div className="t">ما في مهام اليوم</div><div className="s">افتح جدول المهام</div></div></button>}
+      </>}
     </Sheet>
   );
 }

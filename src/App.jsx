@@ -18,6 +18,7 @@ import Activate from './screens/Activate';
 import Dms from './screens/Dms';
 import Waiting from './screens/Waiting';
 import Admin from './screens/Admin';
+import Chores from './screens/Chores';
 import { PullToRefresh } from './lib/pull';
 import { permOf } from './lib/ui';
 import { Dialogs } from './lib/dialog';
@@ -153,6 +154,7 @@ export default function App() {
   else if (route === '/chat' || route.startsWith('/chat/')) Screen = Chat;
   else if (route === '/dms') Screen = Dms;
   else if (route === '/admin') Screen = Admin;
+  else if (route === '/chores') Screen = Chores;
   const base = '/' + ((route.split('/')[1] || '').split('?')[0]);
 
   return (

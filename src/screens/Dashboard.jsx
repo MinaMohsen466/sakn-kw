@@ -88,7 +88,7 @@ export default function Dashboard() {
           {can('add_expense') ? <a href="#/add" className="hl"><i><Icon n="plus" /></i>مصروف</a> : <a href="#/account"><i><Icon n="user" /></i>حسابي</a>}
           <a href="#/rent"><i><Icon n="key" /></i>الإيجار</a>
           <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
-          <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>
+          {house.show_chores ? <a href="#/chores"><i><Icon n="broom" /></i>المهام</a> : <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>}
         </div>
 
         <InstallTip />

@@ -64,6 +64,13 @@ export default function Admin() {
           <span className={'switch' + (house.require_proof ? ' on' : '')}><i /></span>
         </button>
 
+        <div className="sec">المهام</div>
+        <button className="card row" style={{ width: '100%', textAlign: 'right' }} disabled={busy} onClick={() => set({ show_chores: !house.show_chores })}>
+          <div className="grow"><div className="t">جدول التنظيف والطبخ</div><div className="s">يظهر "المهام" في الرئيسية، وكل واحد يشوف دوره اليوم</div></div>
+          <span className={'switch' + (house.show_chores ? ' on' : '')}><i /></span>
+        </button>
+        {house.show_chores && <button className="btn o" onClick={() => go('/chores')}><Icon n="broom" />افتح المهام وأضف الجدول</button>}
+
         <div className="sec">المدراء</div>
         <div className="card" style={{ padding: '4px 14px' }}>
           {active.map((m) => (
