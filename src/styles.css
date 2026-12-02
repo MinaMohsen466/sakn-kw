@@ -313,3 +313,10 @@ html,body{overscroll-behavior-y:contain}
 .pet-toast{position:fixed;z-index:30;top:calc(88px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:calc(100% - 28px);max-width:452px;background:rgba(8,42,32,.96);color:#fff;border-radius:22px;padding:13px 14px;box-shadow:0 14px 34px rgba(8,42,32,.35);display:flex;flex-direction:column;gap:2px;animation:petpop .4s}
 .pet-toast b{font-size:15px}.pet-toast span{font-size:12.5px;opacity:.75}
 .pet-dark{background:rgba(255,255,255,.13);color:#fff;box-shadow:none}
+.danger-zone{padding:6px;display:flex;flex-direction:column;gap:4px;border:1px solid rgba(229,72,77,.25)}
+.danger-zone button{display:flex;gap:12px;align-items:center;text-align:right;padding:12px 10px;border-radius:16px}
+.danger-zone button:active{background:var(--redbg)}
+.danger-zone .ico{background:var(--redbg);color:var(--red)}
+.danger-zone .t{display:block;color:var(--red)}.danger-zone .s{display:block}
+.btn.danger{background:var(--red);color:#fff;box-shadow:0 8px 20px rgba(229,72,77,.3)}
+.btn.danger:disabled{opacity:.45;box-shadow:none}

@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { useHouse, go } from '../App';
 import { supabase } from '../lib/supabase';
 import { ask, notify } from '../lib/dialog';
-import { Avatar, Header, Icon } from '../lib/ui';
+import { Avatar, Header, Icon, Sheet } from '../lib/ui';
 
 // Owner (أدمن) control panel: house-wide choices that only the house's creator can change.
 export default function Admin() {
   const { house, active, me, isOwner, data, reload } = useHouse();
   const [busy, setBusy] = useState(false);
+  const [wipe, setWipe] = useState(null); // 'data' | 'house'
   if (!isOwner) return <><Header title="لوحة الأدمن" onBack={() => history.back()} /><div className="content"><div className="card empty">هذي الصفحة للأدمن (صاحب السكن) بس</div></div></>;
   const openPeriods = (data.periods || []).filter((p) => p.status === 'open').length;
 
@@ -104,7 +105,54 @@ export default function Admin() {
           ))}
         </div>
         <button className="btn o" onClick={() => go('/members')}><Icon n="sliders" />صلاحيات الأعضاء بالتفصيل</button>
+
+        <div className="sec" style={{ color: 'var(--red)' }}>منطقة الخطر</div>
+        <div className="card danger-zone">
+          <button onClick={() => setWipe('data')}>
+            <span className="ico"><Icon n="trash" /></span>
+            <span className="grow"><span className="t">مسح كل بيانات السكن</span><span className="s">المصاريف، التسويات، الدردشة، الإيجار، الصندوق، الأوراق، المهام والقطط. يبقى السكن والأعضاء.</span></span>
+          </button>
+          <button onClick={() => setWipe('house')}>
+            <span className="ico"><Icon n="alert" /></span>
+            <span className="grow"><span className="t">حذف السكن نهائياً</span><span className="s">يحذف السكن بكل بياناته وأعضائه. ما يرجع.</span></span>
+          </button>
+        </div>
       </div>
+      {wipe && <WipeSheet house={house} full={wipe === 'house'} onClose={() => setWipe(null)} onDone={async () => { setWipe(null); if (wipe === 'house') { localStorage.removeItem('house'); location.hash = '#/'; location.reload(); } else { await reload(); notify('تم مسح كل بيانات السكن.'); } }} />}
     </>
+  );
+}
+
+function WipeSheet({ house, full, onClose, onDone }) {
+  const [txt, setTxt] = useState('');
+  const [busy, setBusy] = useState('');
+  const ok = txt.trim() === house.name.trim();
+  async function run() {
+    if (!ok) return;
+    setBusy('نحذف الصور والملفات…');
+    // files first (receipts, chat attachments, documents), while we still own the house
+    const { data: files } = await supabase.rpc('house_files', { p_house: house.id });
+    for (let i = 0; i < (files || []).length; i += 100) await supabase.storage.from('receipts').remove(files.slice(i, i + 100));
+    setBusy('نحذف البيانات…');
+    const { error } = await supabase.rpc('wipe_house', { p_house: house.id, p_full: full, p_confirm: txt });
+    setBusy('');
+    if (error) return notify(error.message.includes('confirm_mismatch') ? 'اسم السكن مو مطابق' : error.message.includes('wipe_house') ? 'الخاصية لسه ما تفعّلت في قاعدة البيانات.' : error.message);
+    onDone();
+  }
+  return (
+    <Sheet title={full ? 'حذف السكن نهائياً' : 'مسح كل بيانات السكن'} onClose={busy ? () => {} : onClose}>
+      <div className="col" style={{ gap: 14 }}>
+        <div className="banner" style={{ background: 'var(--redbg)', color: 'var(--red)', alignItems: 'flex-start', lineHeight: 1.8 }}><Icon n="alert" />
+          <div>{full
+            ? <>بينحذف السكن "<b>{house.name}</b>" بكل شي فيه: الأعضاء، المصاريف، التسويات، الدردشة، الإيجار، الصندوق، الأوراق، المهام والقطط. وكل الأعضاء بيطلعون منه.</>
+            : <>بينمسح كل شي في "<b>{house.name}</b>": المصاريف والفواتير، التسويات، الدردشة والصور، الإيجار والصندوق، الأوراق، المهام والقطط. يبقى السكن والأعضاء والإعدادات.</>}
+            <br /><b>ما نقدر نرجعها بعد الحذف.</b></div>
+        </div>
+        <div><span className="lbl">للتأكيد اكتب اسم السكن: {house.name}</span>
+          <input className="inp" value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={house.name} /></div>
+        <button className="btn danger" disabled={!ok || !!busy} onClick={run}><Icon n="trash" />{busy || (full ? 'احذف السكن نهائياً' : 'امسح كل البيانات')}</button>
+        <button className="btn o" disabled={!!busy} onClick={onClose}>إلغاء</button>
+      </div>
+    </Sheet>
   );
 }
