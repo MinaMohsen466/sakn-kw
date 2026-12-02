@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { normalizePhone, phoneToEmail } from '../lib/phone';
 import { Crystal, Icon } from '../lib/ui';
+import { OWNER_EMAIL } from './Owner';
 // After 5 wrong passwords on this device, wait 30s, then double each time (up to 15 min).
 // The server also limits sign-in attempts per IP; this just slows down guessing on the screen.
 const FAILS = 'loginFails';
@@ -17,15 +18,18 @@ export default function Auth() {
   const [mode, setMode] = useState('login');
   const [phone, setPhone] = useState(''); const [rec, setRec] = useState(''); const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
+  const [typing, setTyping] = useState('tel'); // tap +965 to get a letters keyboard (owner email)
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault(); setErr(''); setMsg('');
-    const d = normalizePhone(phone);
+    // the platform owner signs in here with their email instead of a phone number
+    const ownerLogin = mode === 'login' && phone.trim().toLowerCase() === OWNER_EMAIL;
+    const d = ownerLogin ? 'owner' : normalizePhone(phone);
     if (!d) return setErr('اكتب رقم هاتف صحيح، مثلاً 50001234 أو مع رمز الدولة');
     const lock = readFails().until - Date.now();
     if (mode === 'login' && lock > 0) return setErr(`محاولات خاطئة كثيرة. جرّب بعد ${waitText(lock)}.`);
     setBusy(true);
-    const email = phoneToEmail(d);
+    const email = ownerLogin ? OWNER_EMAIL : phoneToEmail(d);
     const fn = mode === 'login' ? supabase.auth.signInWithPassword({ email, password: pw }) : supabase.auth.signUp({ email, password: pw, options: { data: { phone: d, email: rec.trim() || null } } });
     const { data, error } = await fn; setBusy(false);
     if (!error && mode === 'login') localStorage.removeItem(FAILS);
@@ -48,7 +52,7 @@ export default function Auth() {
       <form className="card auth-card" onSubmit={submit}>
         <div className="seg"><button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>تسجيل دخول</button><button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>حساب جديد</button></div>
         <div><label className="lbl">رقم الهاتف (واتساب)</label>
-          <div className="phone-in"><div className="cc">🇰🇼 +965</div><input className="inp" type="tel" dir="ltr" inputMode="tel" required placeholder="5000 1234" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" style={{ fontWeight: 700, letterSpacing: 1 }} /></div>
+          <div className="phone-in"><div className="cc" onClick={() => setTyping(typing === 'tel' ? 'email' : 'tel')}>🇰🇼 +965</div><input className="inp" type="text" dir="ltr" inputMode={typing} autoCapitalize="off" autoCorrect="off" spellCheck={false} required placeholder="5000 1234" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" style={{ fontWeight: 700, letterSpacing: 1 }} /></div>
           <div className="s" style={{ marginTop: 4 }}>رقم كويتي من 8 أرقام، أو رقم دولي مع رمز الدولة</div></div>
         {mode === 'signup' && <div><label className="lbl">الإيميل (اختياري)</label><input className="inp" type="email" dir="ltr" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="name@example.com" autoComplete="email" /><div className="s" style={{ marginTop: 4 }}>يساعد مستقبلاً في استرجاع كلمة السر</div></div>}
         <div><label className="lbl">كلمة السر</label>

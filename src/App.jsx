@@ -20,6 +20,7 @@ import Waiting from './screens/Waiting';
 import Admin from './screens/Admin';
 import Chores from './screens/Chores';
 import Pet from './screens/Pet';
+import Owner, { isPlatformOwner } from './screens/Owner';
 import { PullToRefresh } from './lib/pull';
 import { ChorePopup } from './lib/chorepop';
 import { permOf } from './lib/ui';
@@ -90,7 +91,7 @@ export default function App() {
     setHouses(data);
     if (data?.length && !data.find((d) => d.house_id === houseId)) setHouseId(data[0].house_id);
   }, [session, houseId]);
-  useEffect(() => { if (session) loadHouses(); }, [session]);
+  useEffect(() => { if (session && !isPlatformOwner(session)) loadHouses(); }, [session]);
 
   const reload = useCallback(async () => {
     if (!houseId) return;
@@ -132,6 +133,7 @@ export default function App() {
 
   if (session === undefined) return <div className="center">سكني</div>;
   if (!session) return <Auth />;
+  if (isPlatformOwner(session)) return <Owner session={session} />;
   if (houses === null) return <div className="center">جاري التحميل...</div>;
   if (!houses.length && waiting && !sessionStorage.getItem('join') && route !== '/new') return <Waiting onRefresh={loadHouses} />;
   if (!houses.length || sessionStorage.getItem('join') || route === '/new') return <Onboard session={session} onDone={(id) => { sessionStorage.removeItem('join'); setHouseId(id); loadHouses(); go('/'); }} />;

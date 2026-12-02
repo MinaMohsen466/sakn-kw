@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
-const SUPABASE_URL = 'https://nesbhgljgamxpoqongpl.supabase.co';
+import { supabase as sb } from '../lib/supabase';
+import './owner.css';
 
-// Platform owner dashboard: completely separate from the app (own page, own login session).
-// All data comes from the platform-admin edge function, which only answers the owner's account.
-const sb = createClient(SUPABASE_URL, 'sb_publishable_0HNO0TKdRbTf2QguFLmT-g_83GbLk40', {
-  auth: { storageKey: 'sakn-owner-auth', persistSession: true, autoRefreshToken: true },
-});
+// Platform owner dashboard (all houses). Shown instead of the app when the platform owner's
+// email signs in on the normal login page. Data comes from the platform-admin edge function,
+// which only answers the owner's account.
+export const OWNER_EMAIL = 'minamohsen466@gmail.com';
+export const isPlatformOwner = (s) => s?.user?.app_metadata?.platform_owner === true && (s.user.email || '').toLowerCase() === OWNER_EMAIL;
 const call = async (body) => {
   const { data, error } = await sb.functions.invoke('platform-admin', { body });
   if (data?.error) throw new Error(data.error);
@@ -21,49 +21,14 @@ const fmt = (d) => (d ? new Date(d).toLocaleDateString('ar-KW', { year: 'numeric
 const fmtT = (d) => (d ? new Date(d).toLocaleString('ar-KW', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'ما دخل');
 const ROLE = { admin: 'مدير', member: 'عضو' };
 const ERR = {
-  'Invalid login credentials': 'الإيميل أو كلمة السر غلط',
   forbidden: 'هالحساب ما عنده صلاحية المالك',
   'not signed in': 'سجّل دخول من جديد',
 };
 const tr = (m) => ERR[m] || m;
 
-export default function Owner() {
-  const [session, setSession] = useState(undefined);
-  useEffect(() => {
-    sb.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => sub.subscription.unsubscribe();
-  }, []);
-  if (session === undefined) return <div className="o-center">...</div>;
-  if (!session) return <Login />;
+export default function Owner({ session }) {
   if (!session.user.user_metadata?.pw_set) return <SetPassword first />;
   return <Dashboard session={session} />;
-}
-
-function Login() {
-  const [email, setEmail] = useState('');
-  const [pw, setPw] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function go(e) {
-    e.preventDefault(); setErr(''); setBusy(true);
-    const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: pw });
-    setBusy(false);
-    if (error) setErr(tr(error.message));
-  }
-  return (
-    <div className="o-login">
-      <form className="o-card o-login-box" onSubmit={go}>
-        <div className="o-logo">🔐</div>
-        <h1>لوحة المالك</h1>
-        <p className="o-muted">دخول صاحب المنصة بس</p>
-        <label>الإيميل<input type="email" dir="ltr" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-        <label>كلمة السر<input type="password" dir="ltr" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
-        {err && <div className="o-err">{err}</div>}
-        <button className="o-btn" disabled={busy}>{busy ? '...' : 'دخول'}</button>
-      </form>
-    </div>
-  );
 }
 
 function SetPassword({ first, onClose }) {
