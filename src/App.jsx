@@ -20,6 +20,7 @@ import Waiting from './screens/Waiting';
 import Admin from './screens/Admin';
 import Chores from './screens/Chores';
 import Pet from './screens/Pet';
+import Owner, { isPlatformOwner } from './screens/Owner';
 import { PullToRefresh } from './lib/pull';
 import { ChorePopup } from './lib/chorepop';
 import { permOf } from './lib/ui';
@@ -53,6 +54,7 @@ const NAV = [
 
 export default function App() {
   const [session, setSession] = useState(undefined);
+  const [recovery, setRecovery] = useState(false); // opened the owner's reset-password email link
   const [houses, setHouses] = useState(null);
   const [houseId, setHouseId] = useState(localStorage.getItem('house'));
   const [house, setHouse] = useState(null);
@@ -78,7 +80,7 @@ export default function App() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setRecovery(true); setSession(s); });
     return () => sub.subscription.unsubscribe();
   }, []);
   useEffect(() => { if (session) refreshPush(); }, [session?.user?.id]);
@@ -90,7 +92,7 @@ export default function App() {
     setHouses(data);
     if (data?.length && !data.find((d) => d.house_id === houseId)) setHouseId(data[0].house_id);
   }, [session, houseId]);
-  useEffect(() => { if (session) loadHouses(); }, [session]);
+  useEffect(() => { if (session && !isPlatformOwner(session)) loadHouses(); }, [session]);
 
   const reload = useCallback(async () => {
     if (!houseId) return;
@@ -132,6 +134,7 @@ export default function App() {
 
   if (session === undefined) return <div className="center">سكني</div>;
   if (!session) return <Auth />;
+  if (isPlatformOwner(session)) return <Owner session={session} recovery={recovery} onRecovered={() => setRecovery(false)} />;
   if (houses === null) return <div className="center">جاري التحميل...</div>;
   if (!houses.length && waiting && !sessionStorage.getItem('join') && route !== '/new') return <Waiting onRefresh={loadHouses} />;
   if (!houses.length || sessionStorage.getItem('join') || route === '/new') return <Onboard session={session} onDone={(id) => { sessionStorage.removeItem('join'); setHouseId(id); loadHouses(); go('/'); }} />;

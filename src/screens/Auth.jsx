@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { normalizePhone, phoneToEmail } from '../lib/phone';
 import { Crystal, Icon } from '../lib/ui';
+import { OWNER_EMAIL } from './Owner';
 // After 5 wrong passwords on this device, wait 30s, then double each time (up to 15 min).
 // The server also limits sign-in attempts per IP; this just slows down guessing on the screen.
 const FAILS = 'loginFails';
@@ -17,22 +18,33 @@ export default function Auth() {
   const [mode, setMode] = useState('login');
   const [phone, setPhone] = useState(''); const [rec, setRec] = useState(''); const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
+  const [typing, setTyping] = useState('tel'); // tap +965 to get a letters keyboard (owner email)
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  // owner only: reset link by email (members reset through their house admin)
+  async function forgot() {
+    setErr(''); setMsg(''); setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(OWNER_EMAIL, { redirectTo: location.origin + '/' });
+    setBusy(false);
+    if (error) setErr(error.message.includes('rate limit') || error.status === 429 ? 'طلبت رابط قبل شوي، جرّب بعد دقيقة' : error.message);
+    else setMsg('أرسلنا رابط تغيير كلمة السر لإيميلك. افتحه من نفس الجهاز.');
+  }
   async function submit(e) {
     e.preventDefault(); setErr(''); setMsg('');
-    const d = normalizePhone(phone);
+    // the platform owner signs in here with their email instead of a phone number
+    const ownerLogin = mode === 'login' && phone.trim().toLowerCase() === OWNER_EMAIL;
+    const d = ownerLogin ? 'owner' : normalizePhone(phone);
     if (!d) return setErr('اكتب رقم هاتف صحيح، مثلاً 50001234 أو مع رمز الدولة');
     const lock = readFails().until - Date.now();
     if (mode === 'login' && lock > 0) return setErr(`محاولات خاطئة كثيرة. جرّب بعد ${waitText(lock)}.`);
     setBusy(true);
-    const email = phoneToEmail(d);
+    const email = ownerLogin ? OWNER_EMAIL : phoneToEmail(d);
     const fn = mode === 'login' ? supabase.auth.signInWithPassword({ email, password: pw }) : supabase.auth.signUp({ email, password: pw, options: { data: { phone: d, email: rec.trim() || null } } });
     const { data, error } = await fn; setBusy(false);
     if (!error && mode === 'login') localStorage.removeItem(FAILS);
     if (error) {
       const m = error.message;
       if (mode === 'login' && m.includes('Invalid login')) noteFail();
-      setErr(m.includes('Invalid login') ? 'رقم الهاتف أو كلمة السر غير صحيحة' : m.includes('not confirmed') ? 'الحساب غير مفعّل بعد، تواصل مع مدير السكن' : m.includes('already registered') ? 'الرقم مسجل من قبل، سجل دخول' : /least \d+/.test(m) ? 'كلمة السر لازم 8 أحرف على الأقل' : m.includes('rate limit') ? 'محاولات كثيرة، جرب بعد شوي' : m);
+      setErr(/banned/i.test(m) ? 'هالرقم موقوف من إدارة التطبيق' : m.includes('Invalid login') ? 'رقم الهاتف أو كلمة السر غير صحيحة' : m.includes('not confirmed') ? 'الحساب غير مفعّل بعد، تواصل مع مدير السكن' : m.includes('already registered') ? 'الرقم مسجل من قبل، سجل دخول' : /least \d+/.test(m) ? 'كلمة السر لازم 8 أحرف على الأقل' : m.includes('rate limit') ? 'محاولات كثيرة، جرب بعد شوي' : m);
     } else if (mode === 'signup' && !data.session) setMsg('تم إنشاء الحساب لكنه يحتاج تفعيل من إعدادات التطبيق. تواصل مع مدير السكن.');
   }
   return (
@@ -48,7 +60,7 @@ export default function Auth() {
       <form className="card auth-card" onSubmit={submit}>
         <div className="seg"><button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>تسجيل دخول</button><button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>حساب جديد</button></div>
         <div><label className="lbl">رقم الهاتف (واتساب)</label>
-          <div className="phone-in"><div className="cc">🇰🇼 +965</div><input className="inp" type="tel" dir="ltr" inputMode="tel" required placeholder="5000 1234" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" style={{ fontWeight: 700, letterSpacing: 1 }} /></div>
+          <div className="phone-in"><div className="cc" onClick={() => setTyping(typing === 'tel' ? 'email' : 'tel')}>🇰🇼 +965</div><input className="inp" type="text" dir="ltr" inputMode={typing} autoCapitalize="off" autoCorrect="off" spellCheck={false} required placeholder="5000 1234" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" style={{ fontWeight: 700, letterSpacing: 1 }} /></div>
           <div className="s" style={{ marginTop: 4 }}>رقم كويتي من 8 أرقام، أو رقم دولي مع رمز الدولة</div></div>
         {mode === 'signup' && <div><label className="lbl">الإيميل (اختياري)</label><input className="inp" type="email" dir="ltr" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="name@example.com" autoComplete="email" /><div className="s" style={{ marginTop: 4 }}>يساعد مستقبلاً في استرجاع كلمة السر</div></div>}
         <div><label className="lbl">كلمة السر</label>
@@ -59,7 +71,9 @@ export default function Auth() {
         {err && <div className="err">{err}</div>}
         {msg && <div className="banner pg">{msg}</div>}
         <button className="btn l" disabled={busy}>{busy ? '...' : mode === 'login' ? 'دخول' : 'إنشاء حساب'}</button>
-        {mode === 'login' && <div className="s" style={{ textAlign: 'center' }}>نسيت كلمة السر؟ <b style={{ color: 'var(--g7)' }}>تواصل مع مدير السكن</b></div>}
+        {mode === 'login' && <div className="s" style={{ textAlign: 'center' }}>نسيت كلمة السر؟ {phone.trim().toLowerCase() === OWNER_EMAIL
+          ? <button type="button" disabled={busy} onClick={forgot} style={{ color: 'var(--g7)', fontWeight: 700, textDecoration: 'underline' }}>أرسل رابط لإيميلك</button>
+          : <b style={{ color: 'var(--g7)' }}>تواصل مع مدير السكن</b>}</div>}
       </form>
       <div className="s" style={{ textAlign: 'center', marginTop: 18, padding: '0 20px' }}>وصلتك بيانات دخول من مدير السكن؟ ادخل فيها مباشرة</div>
     </div>
