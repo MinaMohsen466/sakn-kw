@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { normalizePhone, phoneToEmail } from '../lib/phone';
 import { Crystal, Icon } from '../lib/ui';
@@ -18,7 +19,15 @@ export default function Auth() {
   const [mode, setMode] = useState('login');
   const [phone, setPhone] = useState(''); const [rec, setRec] = useState(''); const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
-  const [typing, setTyping] = useState('tel'); // tap +965 to get a letters keyboard (owner email)
+  // tap the +965 box to switch to an email field (owner sign-in). The switch and the focus
+  // happen inside the tap itself, otherwise phones won't open the letters keyboard.
+  const [byEmail, setByEmail] = useState(false);
+  const telRef = useRef(null); const mailRef = useRef(null);
+  function toggleEmail() {
+    const next = !byEmail;
+    flushSync(() => { setByEmail(next); setPhone(''); });
+    (next ? mailRef : telRef).current?.focus();
+  }
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   // owner only: reset link by email (members reset through their house admin)
   async function forgot() {
@@ -59,9 +68,11 @@ export default function Auth() {
       </div>
       <form className="card auth-card" onSubmit={submit}>
         <div className="seg"><button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>تسجيل دخول</button><button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>حساب جديد</button></div>
-        <div><label className="lbl">رقم الهاتف (واتساب)</label>
-          <div className="phone-in"><div className="cc" onClick={() => setTyping(typing === 'tel' ? 'email' : 'tel')}>🇰🇼 +965</div><input className="inp" type="text" dir="ltr" inputMode={typing} autoCapitalize="off" autoCorrect="off" spellCheck={false} required placeholder="5000 1234" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" style={{ fontWeight: 700, letterSpacing: 1 }} /></div>
-          <div className="s" style={{ marginTop: 4 }}>رقم كويتي من 8 أرقام، أو رقم دولي مع رمز الدولة</div></div>
+        <div><label className="lbl">{byEmail ? 'الإيميل' : 'رقم الهاتف (واتساب)'}</label>
+          <div className="phone-in"><button type="button" className="cc" onClick={toggleEmail}>{byEmail ? '✉️' : '🇰🇼 +965'}</button>
+            <input ref={telRef} className="inp" type="tel" dir="ltr" inputMode="tel" required={!byEmail} hidden={byEmail} placeholder="5000 1234" value={byEmail ? '' : phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" style={{ fontWeight: 700, letterSpacing: 1 }} />
+            <input ref={mailRef} className="inp" type="email" dir="ltr" inputMode="email" required={byEmail} hidden={!byEmail} placeholder="name@example.com" value={byEmail ? phone : ''} onChange={(e) => setPhone(e.target.value)} autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></div>
+          {!byEmail && <div className="s" style={{ marginTop: 4 }}>رقم كويتي من 8 أرقام، أو رقم دولي مع رمز الدولة</div>}</div>
         {mode === 'signup' && <div><label className="lbl">الإيميل (اختياري)</label><input className="inp" type="email" dir="ltr" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="name@example.com" autoComplete="email" /><div className="s" style={{ marginTop: 4 }}>يساعد مستقبلاً في استرجاع كلمة السر</div></div>}
         <div><label className="lbl">كلمة السر</label>
           <div style={{ position: 'relative' }}>
