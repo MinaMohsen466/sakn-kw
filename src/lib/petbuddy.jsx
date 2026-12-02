@@ -7,6 +7,30 @@ import { Icon } from './ui';
 import { Cat, CatBack, CatFace, myPet, stats, sleeping, usePets } from './pets';
 
 const today = () => new Date().toISOString().slice(0, 10);
+const rnd = (a, b) => a + Math.random() * (b - a);
+let scrId = 0;
+
+// claw marks left on the screen: 3-4 parallel strokes that are scratched in, then fade.
+// big = angry swipes (bolder, 4 claws). They stay under the cat and its speech bubble.
+function Scratches({ list }) {
+  if (!list.length) return null;
+  return createPortal(
+    <div className="pet-scr-layer">
+      {list.map((m) => {
+        const n = m.big ? 4 : 3, gap = m.big ? 7 : 5.5, L = m.len, W = gap * (n - 1) + 8;
+        const lines = Array.from({ length: n }, (_, i) => {
+          const x = 4 + i * gap, bow = (i - (n - 1) / 2) * 1.2 + m.bend, l = L * (i === 0 || i === n - 1 ? 0.78 : 1), y0 = (L - l) / 2;
+          return `M${x} ${y0} Q${x + bow} ${y0 + l / 2} ${x + bow * 0.4} ${y0 + l}`;
+        });
+        return (
+          <svg key={m.id} className={'pet-scr' + (m.front ? ' front' : '') + (m.big ? ' big' : '')} width={W} height={L} viewBox={`0 0 ${W} ${L}`} style={{ left: m.x + 'px', top: m.y + 'px', '--r': m.r + 'deg', '--d': m.d + 'ms' }}>
+            {lines.map((d, i) => <path key={'g' + i} className="g" d={d} pathLength="100" style={{ animationDelay: m.d + i * 35 + 'ms' }} />)}
+            {lines.map((d, i) => <path key={'h' + i} className="h" d={d} pathLength="100" transform="translate(1.2 .6)" style={{ animationDelay: m.d + i * 35 + 'ms' }} />)}
+          </svg>
+        );
+      })}
+    </div>, document.body);
+}
 
 export function PetBuddy() {
   const { house, me, unread, dmUnread } = useHouse();
@@ -34,6 +58,28 @@ export function PetBuddy() {
   const [landed, setLanded] = useState(false);
   const landRef = useRef(false);
   const msgs = unread + dmUnread;
+  const [scr, setScr] = useState([]);
+  const meRef = useRef();
+  // x,y = where the claws start (top of the marks), r = direction (0 = straight down)
+  const scratch = (x, y, o = {}) => {
+    const m = { id: ++scrId, x, y, r: o.r || 0, len: o.len || 26, big: !!o.big, front: !!o.front, d: o.d || 0, bend: rnd(-2, 2) };
+    setScr((v) => [...v.slice(-24), m]);
+    setTimeout(() => setScr((v) => v.filter((z) => z.id !== m.id)), (o.d || 0) + (o.big ? 4200 : 3200));
+  };
+  // a few marks next to the cat where its paws are (idle scratching)
+  const scratchHere = () => {
+    const r = meRef.current?.getBoundingClientRect();
+    if (!r || !r.width) return;
+    const sp = spotRef.current, side = Math.random() < 0.5 ? -1 : 1;
+    let x, y, a, dx = 0, dy = 0;
+    // on a side: claws rake inward from next to its paws; at the bottom: up beside it, above the bar
+    if (sp === 'side') { x = r.right + 8; y = r.top + r.height * rnd(0.25, 0.4); a = -72; dy = 30; }
+    else if (sp === 'side-r') { x = r.left - 8; y = r.top + r.height * rnd(0.25, 0.4); a = 72; dy = 30; }
+    else { const navTop = document.querySelector('.nav')?.getBoundingClientRect().top || window.innerHeight - 66; x = r.left + r.width / 2 + side * (r.width * 0.5 + 6); y = navTop - rnd(54, 44); a = -side * rnd(10, 22); dx = side * 14; }
+    (dy ? [0, 380] : [0, 260, 560]).forEach((d, i) => scratch(x + i * dx, y + i * dy, { r: a + (dy ? i * a * -0.25 : rnd(-8, 8)), len: rnd(24, 32), d }));
+    setClaw(true); setTimeout(() => setClaw(false), 1000);
+  };
+  const [claw, setClaw] = useState(false);
   const away = pet && pet.visiting && house.pets_mode === 'each';
 
   // once a day (and the first time) it may mess up the screen and hide
@@ -81,6 +127,8 @@ export function PetBuddy() {
         setY(Math.round(28 + Math.random() * 30));
       };
       if (spotRef.current) { setLeaving(true); setTimeout(go2, 1100); } else go2();
+      // sometimes it scratches the screen a bit once it has settled
+      if (o !== 'nap' && Math.random() < 0.45) setTimeout(() => { if (spotRef.current === o) scratchHere(); }, rnd(4500, 9000) + (spotRef.current ? 1100 : 0));
     };
     pick();
     timer.current = setInterval(pick, 18000);
@@ -115,6 +163,7 @@ export function PetBuddy() {
   // climbing down like a person: turns its back, hangs from the name, steps down hand over hand,
   // looks back at you halfway, then turns around and hops to the bottom
   const climbRef = useRef();
+  const shadeRef = useRef();
   const [cpose, setCpose] = useState('loaf'); // loaf | b0 | b1 | look | sit
   const [cfx, setCfx] = useState(''); // lookdown | oops | fixing
   const [lifted, setLifted] = useState(false);
@@ -127,10 +176,13 @@ export function PetBuddy() {
     const pose = (t, v, fx) => ps.push([t, v, fx]);
     const yl = ledge + hl * 0.24; // loaf bottom
     const yb = (grip) => grip + hb * 0.87; // back pose: paws at the grip line
+    const pawX = LW * s0 * 0.27; // paws sit ~27% of the width left/right of the middle
+    const claws = (t2, y2b, side, o) => pose(t2, () => scratch(x0 + side * pawX, y2b - hb * 0.9, o));
     let t = 0;
     k(0, x0, yl, { s: s0 }); pose(350, 'loaf', 'lookdown');
     k(900, x0, yl, { s: s0 }); k(1000, x0, yl, { s: s0, sx: .08 });
-    pose(1000, 'b0', ''); k(1001, x0, yb(ledge) - 6, { s: s0, sx: .08 }); k(1150, x0, yb(ledge), { s: s0 });
+    pose(1000, 'b0', '');
+    claws(1080, yb(ledge), -1, { len: 12 }); claws(1120, yb(ledge), 1, { len: 12 }); k(1001, x0, yb(ledge) - 6, { s: s0, sx: .08 }); k(1150, x0, yb(ledge), { s: s0 });
     const dist = (y2 - hb * 0.95) - yb(ledge), n = Math.max(3, Math.ceil(dist / 62)), d = dist / n;
     let y = yb(ledge); t = 1250;
     // dressed up: fixes the agal first, then hitches up the dishdasha
@@ -138,12 +190,19 @@ export function PetBuddy() {
     if (climb.dish) { pose(t, 'lift', ''); k(t, x0, y, { s: s0 }); k(t + 250, x0, y - 4, { s: s0, sy: 1.03 }); k(t + 500, x0, y, { s: s0 }); ps.push([t + 600, 'lifted']); t += 900; }
     for (let i = 1; i <= n; i++) {
       pose(t, i % 2 ? 'b1' : 'b0', '');
+      claws(t + 60, y, i % 2 ? 1 : -1, { len: Math.max(16, d * 0.5) });
       k(t, x0, y, { s: s0, r: 0 });
       k(t + 140, x0 + (i % 2 ? 2 : -2), y + d * 0.35, { s: s0, r: i % 2 ? 3 : -3 });
       y += d;
       k(t + 330, x0, y, { s: s0, r: 0, e: 'ease-out' });
       t += 420;
-      if (i === Math.ceil(n / 2)) { pose(t, 'look', 'oops'); k(t + 200, x0, y + 3, { s: s0, r: 4 }); k(t + 1300, x0, y, { s: s0 }); t += 1450; }
+      // halfway its grip slips: slides down a bit, claws dragging, then looks back at you
+      if (i === Math.ceil(n / 2)) {
+        const slip = 22;
+        claws(t + 20, y, -1, { len: slip + 24, big: true }); claws(t + 50, y, 1, { len: slip + 24, big: true });
+        k(t + 60, x0, y + 2, { s: s0, r: -2 }); k(t + 260, x0, y + slip, { s: s0, r: 3, sy: 1.04, e: 'ease-out' }); y += slip; t += 300;
+        pose(t, 'look', 'oops'); k(t + 200, x0, y + 3, { s: s0, r: 4 }); k(t + 1300, x0, y, { s: s0 }); t += 1450;
+      }
     }
     // turn around and hop down
     k(t, x0, y, { s: s0 }); k(t + 120, x0, y, { s: s0, sx: .08 });
@@ -151,17 +210,27 @@ export function PetBuddy() {
     const sitTop = y - hb * 0.87; // paws line ~ where the head will be
     const ys = sitTop + LW * 240 / 200 * s0 * 0.96;
     k(t + 121, x0, ys, { s: s0, sx: .08 }); k(t + 260, x0, ys, { s: s0, sy: .9, sx: 1.06 });
-    for (let i = 1; i <= 8; i++) { const u = i / 8; k(t + 260 + 420 * u, x0, ys + (y2 - ys) * u * u - 4 * 22 * u * (1 - u), { s: s0 + (1 - s0) * u, sy: 1.05, sx: .97, e: 'linear' }); }
+    for (let i = 1; i <= 8; i++) { const u = i / 8; k(t + 260 + 420 * u, x0, ys + (y2 - ys) * u * u - 4 * 22 * u * (1 - u), { s: s0 + (1 - s0) * u, sy: 1.05, sx: .97, e: 'linear', far: Math.sin(u * Math.PI) }); }
     t += 680;
     k(t + 80, x0, y2, { s: 1, sx: 1.2, sy: .78 }); k(t + 190, x0, y2, { s: 1, sx: .95, sy: 1.06 }); k(t + 300, x0, y2, { s: 1 });
     k(t + 700, x0, y2 + h * .52, { s: 1, e: 'ease-in' });
     const T = t + 700;
-    const frames = f.map(({ t: ft, x, y: fy, o }) => ({ offset: ft / T, transform: `translate(${x}px,${fy}px) translate(-50%,-100%) rotate(${o.r || 0}deg) scale(${(o.s || 1) * (o.sx || 1)},${(o.s || 1) * (o.sy || 1)})`, easing: o.e || 'ease-in-out' }));
+    // shadow on the wall: tight while it clings to the screen, wider and softer when it jumps off
+    const wall = (far = 0) => `drop-shadow(${-3 - 9 * far}px ${4 + 12 * far}px ${3 + 6 * far}px rgba(8,42,32,${0.3 - 0.12 * far}))`;
+    const frames = f.map(({ t: ft, x, y: fy, o }) => ({ offset: ft / T, transform: `translate(${x}px,${fy}px) translate(-50%,-100%) rotate(${o.r || 0}deg) scale(${(o.s || 1) * (o.sx || 1)},${(o.s || 1) * (o.sy || 1)})`, filter: wall(o.far || 0), easing: o.e || 'ease-in-out' }));
     const an = climbRef.current.animate(frames, { duration: T, fill: 'forwards' });
-    const ts = ps.map(([pt, v, fx]) => setTimeout(() => { if (v === 'lifted') { setLifted(true); return; } setCpose(v); setCfx(fx); }, pt));
+    // shadow on the floor (top of the bottom bar): small and faint while it is high up, grows and darkens as it comes down
+    const H = Math.max(1, y2 - ledge);
+    const sh = f.map(({ t: ft, y: fy, o }) => {
+      const u = Math.max(0, Math.min(1, 1 - (y2 - fy) / H)), sunk = fy > y2 + 2;
+      const sc = sunk ? 0.5 : (0.28 + 0.72 * u * u) * (o.sx && o.sx > 1 ? o.sx : 1);
+      return { offset: ft / T, transform: `translate(${x0}px,${y2 - 10}px) translate(-50%,-50%) scale(${sc})`, opacity: sunk ? 0 : 0.15 + 0.7 * u * u, easing: o.e || 'ease-in-out' };
+    });
+    const an2 = shadeRef.current?.animate(sh, { duration: T, fill: 'forwards' });
+    const ts = ps.map(([pt, v, fx]) => setTimeout(() => { if (typeof v === 'function') { v(); return; } if (v === 'lifted') { setLifted(true); return; } setCpose(v); setCfx(fx); }, pt));
     ts.push(setTimeout(() => setCfx(''), 1000));
     ts.push(setTimeout(climb.done, T));
-    return () => { an.cancel(); ts.forEach(clearTimeout); };
+    return () => { an.cancel(); an2?.cancel(); ts.forEach(clearTimeout); };
   }, [climb]);
 
   // taps: one tap = playing with it, several quick taps = hitting it; long press = options
@@ -247,6 +316,20 @@ export function PetBuddy() {
     taps.current = [...taps.current.filter((t) => now - t < 2200), now];
     if (taps.current.length >= 3) {
       taps.current = [];
+      // hit: scratches back at you, all over the glass around it
+      const r = meRef.current?.getBoundingClientRect();
+      if (r) {
+        const cx = r.left + r.width / 2, cy = Math.min(r.top + r.height * 0.4, (document.querySelector('.nav')?.getBoundingClientRect().top || window.innerHeight) - 60);
+        navigator.vibrate?.([25, 60, 25, 60, 25]);
+        const VW = window.innerWidth, sp = spotRef.current;
+        // swipes fan out around it, toward the inside of the screen when it sits on a side
+        const a0 = sp === 'side' ? -Math.PI * 0.5 : sp === 'side-r' ? -Math.PI * 1.5 : -Math.PI;
+        for (let i = 0; i < 8; i++) {
+          const a = a0 + (i + rnd(0.1, 0.9)) / 8 * Math.PI, R = rnd(44, 100);
+          const mx = Math.max(16, Math.min(VW - 16, cx + Math.cos(a) * R * 1.2)), my = Math.max(70, cy + Math.sin(a) * R * 0.9 - 20);
+          scratch(mx, my, { r: rnd(-45, 45), len: rnd(30, 52), big: true, front: true, d: 120 + i * 210 + rnd(0, 80) });
+        }
+      }
       setReact({ k: 'angry', t: ANGRY[Math.floor(Math.random() * ANGRY.length)], n: now });
       setTimeout(() => { setReact(null); setLeaving(true); setTimeout(() => { const o = ['side', 'side-r', 'nap'].filter((x) => x !== spotRef.current)[Math.floor(Math.random() * 2)]; setLeaving(false); spotRef.current = o; setSpot(o); setY(Math.round(28 + Math.random() * 30)); }, 1000); }, 2300);
     } else {
@@ -279,14 +362,16 @@ export function PetBuddy() {
     setPerched(false);
   };
 
-  if (climb) return (
+  if (climb) return (<>
+    <Scratches list={scr} />
+    <i ref={shadeRef} className="pet-shade-c" style={{ width: LW * 1.4 + 'px' }} />
     <div ref={climbRef} className={'pet-climb ' + cfx}>
       {cpose === 'sit' || cpose === 'loaf'
         ? <Cat pet={pet} w={ghost ? LW * 0.9 : LW} pose={ghost ? 'sit' : cpose} tail={cpose === 'loaf' ? 'down' : undefined} happy={cpose === 'sit'} />
         : <CatBack pet={pet} w={LW} step={cpose === 'b1' ? 1 : 0} look={cpose === 'look'} act={cpose === 'fix' || cpose === 'lift' ? cpose : undefined} lifted={lifted && cpose !== 'lift'} />}
       {cfx === 'oops' && <span className="pet-oops"><CatFace pet={pet} expr="oops" size={30} /></span>}
     </div>
-  );
+  </>);
 
   if (perched) return perchAt && (
     <div className="pet-perch" style={{ top: perchAt.top + 'px', left: perchAt.left + 'px' }}>
@@ -320,9 +405,11 @@ export function PetBuddy() {
   const lookUp = chips.length && chips.reduce((a, c) => a + c.dy, 0) / chips.length < 0;
   return (
     <>
-      <div key={spot} className={'pet-edge ' + spot + (leaving ? ' out' : '') + (landed ? ' landed' : '') + (menu ? ' looking' : '') + (react ? ' r-' + react.k : '')} style={{ '--x': x + 'px', '--y': y + '%', '--look': look + 'deg', '--lookY': lookUp ? '-5px' : '4px' }}>
+      <Scratches list={scr} />
+      <div key={spot} className={'pet-edge ' + spot + (leaving ? ' out' : '') + (landed ? ' landed' : '') + (menu ? ' looking' : '') + (react ? ' r-' + react.k : '') + (claw && !react ? ' clawing' : '')} style={{ '--x': x + 'px', '--y': y + '%', '--look': look + 'deg', '--lookY': lookUp ? '-5px' : '4px' }}>
         {!menu && say}
-        <button className="pet-me" onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onCancel} onPointerCancel={onCancel} onContextMenu={(e) => e.preventDefault()} aria-label={pet.name}>
+        {spot !== 'side' && spot !== 'side-r' && <i className="pet-shade" />}
+        <button ref={meRef} className="pet-me" onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onCancel} onPointerCancel={onCancel} onContextMenu={(e) => e.preventDefault()} aria-label={pet.name}>
           {spot === 'nap' && !ghost && !react
             ? <Cat pet={pet} w={132} pose="loaf" closed />
             : <Cat key={react?.n} pet={pet} w={spot.startsWith('side') ? (ghost ? 110 : 124) : LW} pose="peek" closed={react?.k === 'angry'} happy={react?.k === 'play' || s.fun > 70} />}
