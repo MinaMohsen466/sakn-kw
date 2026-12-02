@@ -23,6 +23,11 @@ export default function Auth() {
   // happen inside the tap itself, otherwise phones won't open the letters keyboard.
   const [byEmail, setByEmail] = useState(false);
   const telRef = useRef(null); const mailRef = useRef(null);
+  // long press (0.6s) on +965 opens the email field, so a normal tap can't switch it by mistake.
+  // The switch runs on release so it still counts as a tap and the keyboard opens.
+  const pressAt = useRef(0);
+  const pressDown = () => { pressAt.current = Date.now(); };
+  const pressUp = () => { if (!byEmail && pressAt.current && Date.now() - pressAt.current >= 600) toggleEmail(); pressAt.current = 0; };
   function toggleEmail() {
     const next = !byEmail;
     flushSync(() => { setByEmail(next); setPhone(''); });
@@ -69,9 +74,10 @@ export default function Auth() {
       <form className="card auth-card" onSubmit={submit}>
         <div className="seg"><button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>تسجيل دخول</button><button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>حساب جديد</button></div>
         <div><label className="lbl">{byEmail ? 'الإيميل' : 'رقم الهاتف (واتساب)'}</label>
-          <div className="phone-in"><button type="button" className="cc" onClick={toggleEmail}>{byEmail ? '✉️' : '🇰🇼 +965'}</button>
+          <div className="phone-in"><button type="button" className="cc" onPointerDown={pressDown} onPointerUp={pressUp} onPointerLeave={() => { pressAt.current = 0; }} onContextMenu={(e) => e.preventDefault()} style={{ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}>{byEmail ? '✉️' : '🇰🇼 +965'}</button>
             <input ref={telRef} className="inp" type="tel" dir="ltr" inputMode="tel" required={!byEmail} hidden={byEmail} placeholder="5000 1234" value={byEmail ? '' : phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" style={{ fontWeight: 700, letterSpacing: 1 }} />
             <input ref={mailRef} className="inp" type="email" dir="ltr" inputMode="email" required={byEmail} hidden={!byEmail} placeholder="name@example.com" value={byEmail ? phone : ''} onChange={(e) => setPhone(e.target.value)} autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></div>
+          {byEmail && <button type="button" className="s" onClick={toggleEmail} style={{ marginTop: 6, color: 'var(--g7)', fontWeight: 700, textDecoration: 'underline' }}>الرجوع للدخول برقم الهاتف</button>}
           {!byEmail && <div className="s" style={{ marginTop: 4 }}>رقم كويتي من 8 أرقام، أو رقم دولي مع رمز الدولة</div>}</div>
         {mode === 'signup' && <div><label className="lbl">الإيميل (اختياري)</label><input className="inp" type="email" dir="ltr" value={rec} onChange={(e) => setRec(e.target.value)} placeholder="name@example.com" autoComplete="email" /><div className="s" style={{ marginTop: 4 }}>يساعد مستقبلاً في استرجاع كلمة السر</div></div>}
         <div><label className="lbl">كلمة السر</label>
