@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { houseState } from '../lib/balances';
-import { fmt } from '../lib/money';
+import { fmt, shortDate, toFils } from '../lib/money';
 import { Avatar, defaultPerms, Header, Icon, PermsEditor, PERMS, permOf, Sheet, waLink, WaButton } from '../lib/ui';
 import { normalizePhone, prettyPhone } from '../lib/phone';
+import LeaveSheet from './Leave';
 
 const ERRS = {
   has_account: 'هذا الرقم عنده حساب في التطبيق من قبل. أرسل له رابط الدعوة عشان ينضم بنفسه، وبعدها توافق عليه من هنا.',
@@ -28,6 +29,7 @@ const credsText = (name, phone, pw) =>
 export default function Members() {
   const { house, members, active, me, isAdmin, isOwner, data, reload } = useHouse();
   const [edit, setEdit] = useState(null);
+  const [leaving, setLeaving] = useState(null);
   const [adding, setAdding] = useState(false);
   const [creds, setCreds] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -119,12 +121,26 @@ export default function Members() {
           <div className="row"><span className="t">التقسيم الحالي</span><span className="pill pn">{equal ? 'بالتساوي' : 'بنسب'}</span></div>
           <div className="s" style={{ marginTop: 6 }}>{isAdmin ? 'اضغط على أي عضو لتغيير نسبته (مثلاً الغرفة الكبيرة 1.5)' : 'المدير يحدد نسبة كل عضو'}</div>
         </div>
-        {former.length > 0 && <div className="s" style={{ textAlign: 'center' }}>أعضاء سابقون: {former.map((m) => m.display_name).join('، ')}</div>}
+        {former.length > 0 && <>
+          <div className="sec">أعضاء سابقون</div>
+          <div className="card" style={{ padding: '6px 16px' }}>
+            {former.map((m) => { const fb = toFils(m.final_balance), rd = toFils(m.rent_due), now = balances[m.user_id] || 0; return (
+              <div className="li" key={m.user_id}>
+                <Avatar m={m} />
+                <div className="grow">
+                  <div className="t">{m.display_name}</div>
+                  <div className="s">{m.left_at ? `طلع ${shortDate(m.left_at)}` : 'عضو سابق'}{m.left_at && (fb || rd) ? ` · وقت الخروج: ${[fb && (fb > 0 ? 'له ' : 'عليه ') + fmt(Math.abs(fb) / 1000), rd && 'إيجار ' + fmt(rd / 1000)].filter(Boolean).join('، ')}` : ''}</div>
+                </div>
+                <div className={now > 0 ? 'pos' : now < 0 ? 'neg' : 's'} dir="ltr">{now ? fmt(now / 1000, { sign: true, cur: false }) : '✓'}</div>
+              </div>); })}
+          </div>
+        </>}
         <button className="btn o" onClick={() => (location.hash = '/new')}><Icon n="plus" />إنشاء سكن آخر</button>
         <button className="link" onClick={signOut}>تسجيل خروج ({prettyPhone(me.phone)})</button>
       </div>
       {adding && <AddMember house={house} onClose={() => setAdding(false)} onDone={(c) => { setAdding(false); reload(); if (c) setCreds(c); }} />}
-      {edit && <EditMember m={edit} me={me} house={house} isAdmin={isAdmin} balance={balances[edit.user_id] || 0} onCreds={setCreds} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload(); }} />}
+      {edit && <EditMember m={edit} me={me} house={house} isAdmin={isAdmin} onLeave={() => { setLeaving(members.find((x) => x.user_id === edit.user_id)); setEdit(null); }} onCreds={setCreds} onClose={() => setEdit(null)} onDone={() => { setEdit(null); reload(); }} />}
+      {leaving && <LeaveSheet m={leaving} onClose={() => setLeaving(null)} onDone={() => { setLeaving(null); reload(); notify(`تم تسجيل خروج ${leaving.display_name} ✓`); }} />}
       {creds && (
         <Sheet title="بيانات الدخول" onClose={() => setCreds(null)}>
           <div className="card" style={{ textAlign: 'center' }}>
@@ -167,7 +183,7 @@ function AddMember({ house, onClose, onDone }) {
   );
 }
 
-function EditMember({ m, me, house, isAdmin, balance, onCreds, onClose, onDone }) {
+function EditMember({ m, me, house, isAdmin, onLeave, onCreds, onClose, onDone }) {
   const [x, setX] = useState({ ...m, phone: m.phone || '', email: m.email || '', perms: { ...defaultPerms(), ...(m.perms || {}) } });
   const [pw, setPw] = useState('');
   const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
@@ -189,11 +205,6 @@ function EditMember({ m, me, house, isAdmin, balance, onCreds, onClose, onDone }
     try { const r = await adminCall({ action: 'reset_password', house_id: house.id, user_id: m.user_id }); onClose(); onCreds({ name: m.display_name, phone: m.phone, pw: r.temp_password }); }
     catch (e) { setErr(e.message); }
   }
-  async function remove() {
-    if (balance !== 0 && !await ask(`رصيد ${m.display_name} ${fmt(balance / 1000, { sign: true })} غير مصفّى. إزالته على أي حال؟`, { danger: true, ok: 'إزالة' })) return;
-    if (balance === 0 && !await ask(`إزالة ${m.display_name} من السكن؟`, { danger: true, ok: 'إزالة' })) return;
-    save({ active: false });
-  }
   return (
     <Sheet title={self ? 'بياناتي' : m.display_name} onClose={onClose}>
       <div><span className="lbl">الاسم</span><input className="inp" value={x.display_name} onChange={(e) => setX({ ...x, display_name: e.target.value })} /></div>
@@ -213,7 +224,7 @@ function EditMember({ m, me, house, isAdmin, balance, onCreds, onClose, onDone }
         <button className="btn sm o" style={{ width: '100%' }} onClick={changePw}>تغيير</button>
       </div>}
       {isAdmin && !self && <button className="btn o" onClick={resetPw}><Icon n="key" />إعادة تعيين كلمة السر</button>}
-      {isAdmin && !self && <button className="btn o" style={{ color: 'var(--red)' }} onClick={remove}><Icon n="door" />إزالة من السكن</button>}
+      {isAdmin && !self && <button className="btn o" style={{ color: 'var(--red)' }} onClick={onLeave}><Icon n="door" />خروج من السكن (كشف حساب نهائي)</button>}
     </Sheet>
   );
 }
