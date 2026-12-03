@@ -45,8 +45,11 @@ export default function Summary() {
   const transfers = useMemo(() => { if (house.settle_mode === 'pool') return []; const w = houseState(members, data); return directTransfers(w.expenses, w.splits, w.settlements); }, [data, members, house.settle_mode]);
   const rentEach = active.length ? r.rentF / active.length : 0;
   const myShare = (r.per[me.user_id]?.share || 0) + (active.some((x) => x.user_id === me.user_id) ? rentEach : 0);
-  const payOf = (uid) => pays.find((p) => p.user_id === uid);
-  const rentPaid = pays.filter((p) => p.status === 'confirmed').reduce((a, p) => a + toFils(p.amount), 0);
+  // the collector holds the rent money, so their own share counts as received
+  const col = house.rent_collector;
+  const colRent = col && r.per[col]?.rent && !pays.some((p) => p.user_id === col && p.status === 'confirmed') ? r.per[col].rent : 0;
+  const payOf = (uid) => uid === col && colRent ? { status: 'confirmed' } : pays.find((p) => p.user_id === uid);
+  const rentPaid = pays.filter((p) => p.status === 'confirmed').reduce((a, p) => a + toFils(p.amount), 0) + colRent;
   const ids = Object.keys(r.per).filter((u) => active.some((x) => x.user_id === u) || r.per[u].paid || r.per[u].share);
 
   const text = [
