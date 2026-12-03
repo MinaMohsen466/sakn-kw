@@ -61,6 +61,10 @@ export default function Members() {
           <a href="#/bills"><i><Icon n="file" /></i>الفواتير</a>
           <a href="#/docs"><i><Icon n="archive" /></i>الأوراق</a>
         </div>
+        <a className="card row admin-entry" href="#/shopping">
+          <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="cart" /></span><div><div className="t">قائمة المشتريات</div><div className="s">اللي ناقص بالبيت، ومين اشتراه</div></div></div>
+          <Icon n="chevL" />
+        </a>
         {house.pets_mode && house.pets_mode !== 'off' && (
           <a className="card row admin-entry" href="#/pet">
             <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="paw" /></span><div><div className="t">{house.pets_mode === 'house' ? 'قطّة السكن' : 'قطط السكن'}</div><div className="s">أكّل، العب، لبّس، وزيارات</div></div></div>

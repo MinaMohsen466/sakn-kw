@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../lib/supabase';
 import { DayChip } from '../lib/hourglass';
 import { DaySheet } from '../lib/daysheet';
 import { PetBuddy } from '../lib/petbuddy';
@@ -30,6 +31,12 @@ export default function Dashboard() {
   const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor, can } = useHouse();
   const [m, setM] = useState(monthStart());
   const [day, setDay] = useState(false);
+  const [shop, setShop] = useState(null); // names of items still missing at home
+  useEffect(() => {
+    const load = () => supabase.from('shopping_items').select('name').eq('house_id', house.id).is('bought_by', null).order('created_at').limit(50).then(({ data }) => setShop((data || []).map((x) => x.name)));
+    load(); window.addEventListener('app:refresh', load);
+    return () => window.removeEventListener('app:refresh', load);
+  }, [house.id]);
   const monthEx = useMemo(() => data.expenses.filter((e) => { const d = new Date(e.spent_on); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); }), [data, m]);
   const rentF = toFils(rentFor(m));
   const totalFils = monthEx.reduce((a, e) => a + toFils(e.amount), 0) + rentF;
@@ -91,6 +98,15 @@ export default function Dashboard() {
           <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
           {house.show_chores ? <a href="#/chores"><i><Icon n="broom" /></i>المهام</a> : <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>}
         </div>
+
+        {shop && (
+          <a className="card row admin-entry" href="#/shopping">
+            <div className="row grow" style={{ gap: 12 }}><span className={'ico' + (shop.length ? ' hl' : '')}><Icon n="cart" /></span>
+              <div className="grow"><div className="t">{shop.length ? `ناقص بالبيت · ${shop.length}` : 'قائمة المشتريات'}</div>
+                <div className="s" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shop.length ? shop.slice(0, 4).join('، ') + (shop.length > 4 ? ` +${shop.length - 4}` : '') : 'أضف اللي يخلص بالبيت، واللي يطلع يجيبه'}</div></div></div>
+            <Icon n="chevL" />
+          </a>
+        )}
 
         <InstallTip />
 

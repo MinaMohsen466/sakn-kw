@@ -33,8 +33,10 @@ export default function AddExpense() {
     try {
       const receipt_path = file ? await uploadReceipt(house.id, 'expenses', file) : null;
       const splits = active.map((m, i) => ({ user_id: m.user_id, share: shares[i] / 1000 })).filter((r) => r.share > 0);
-      const { error } = await supabase.rpc('add_expense', { p_house: house.id, p_amount: total / 1000, p_category: cat, p_title: title.trim() || null, p_paid_by: payer, p_spent_on: date, p_receipt: receipt_path, p_recurring: pre?.recurring_id || null, p_splits: splits });
+      const { data: eid, error } = await supabase.rpc('add_expense', { p_house: house.id, p_amount: total / 1000, p_category: cat, p_title: title.trim() || null, p_paid_by: payer, p_spent_on: date, p_receipt: receipt_path, p_recurring: pre?.recurring_id || null, p_splits: splits });
       if (error) throw error;
+      // came from the shopping list: link the bought items to this expense
+      if (pre?.shop_items?.length && eid) await supabase.from('shopping_items').update({ expense_id: eid }).in('id', pre.shop_items);
       sessionStorage.removeItem('prefill');
       await reload(); history.back();
     } catch (e) { setErr(e.message); setBusy(false); }
@@ -46,7 +48,7 @@ export default function AddExpense() {
       <div className="content">
         <div className="card" style={{ textAlign: 'center', padding: 14 }}>
           <div className="lbl">المبلغ</div>
-          <AmountInput value={amount} onChange={setAmount} autoFocus={!pre} />
+          <AmountInput value={amount} onChange={setAmount} autoFocus={!pre?.amount} />
           <span className="pill pl">دينار كويتي · د.ك</span>
         </div>
         <input className="inp" placeholder="الوصف (اختياري) مثلاً: خضار الجمعية" value={title} onChange={(e) => setTitle(e.target.value)} />
