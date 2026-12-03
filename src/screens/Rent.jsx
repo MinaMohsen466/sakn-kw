@@ -7,29 +7,62 @@ import { AmountInput, Avatar, Crystal, FilePick, Header, Icon, Sheet } from '../
 import { openReceipt, uploadReceipt } from '../lib/receipts';
 import { sendReminder } from '../lib/remind';
 
+// rent start month: a zero base amount followed by the first real amount
+export function rentStart(changes) {
+  const base = changes.find((c) => c.from_month === '2000-01-01');
+  if (!base || Number(base.amount) > 0) return null;
+  return changes.find((c) => c.from_month > '2000-01-01' && Number(c.amount) > 0)?.from_month || null;
+}
+const nextMonth = (iso) => { const d = new Date(iso + 'T00:00'); return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 1)); };
+
 export default function Rent() {
   const { house, active, me, isAdmin, nameOf, memberOf, reload, rentFor, rentChanges } = useHouse();
-  const [m, setM] = useState(monthStart());
+  const start = rentStart(rentChanges);
+  const [m, setM] = useState(() => start && start > isoDate(monthStart()) ? new Date(start + 'T00:00') : monthStart());
   const [pays, setPays] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [sheet, setSheet] = useState(null);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const month = isoDate(m);
-  async function load() { const { data } = await supabase.from('rent_payments').select('*').eq('house_id', house.id).order('month', { ascending: false }); setPays(data || []); }
+  async function load() { const { data } = await supabase.from('rent_payments').select('*').eq('house_id', house.id).order('month', { ascending: false }); setPays(data || []); setLoaded(true); }
   useEffect(() => { load(); }, [house.id]);
 
   const total = toFils(rentFor(m));
-  const changedThisMonth = rentChanges.some((c) => c.from_month === month && c.from_month !== '2000-01-01');
+  const changedThisMonth = rentChanges.some((c) => c.from_month === month && c.from_month !== '2000-01-01' && c.from_month !== start);
   const shares = splitFils(total, active.map((x) => Number(x.rent_weight) || 0));
   const shareOf = (uid) => shares[active.findIndex((x) => x.user_id === uid)] || 0;
-  const mp = pays.filter((p) => p.month === month);
-  const payOf = (uid) => mp.find((p) => p.user_id === uid);
   const isCollector = house.rent_collector === me.user_id;
+  // the collector holds the rent money, so their own share counts as received without a pay step
+  const real = pays.filter((p) => p.month === month);
+  const colShare = house.rent_collector ? shareOf(house.rent_collector) : 0;
+  const mp = house.rent_collector && colShare && !real.some((p) => p.user_id === house.rent_collector && p.status === 'confirmed')
+    ? [...real.filter((p) => p.user_id !== house.rent_collector), { id: 'collector', user_id: house.rent_collector, month, amount: colShare / 1000, status: 'confirmed', self: true }]
+    : real;
+  const payOf = (uid) => mp.find((p) => p.user_id === uid);
   const mine = payOf(me.user_id);
   const confirmedF = mp.filter((p) => p.status === 'confirmed').reduce((a, p) => a + toFils(p.amount), 0);
   const nConfirmed = mp.filter((p) => p.status === 'confirmed').length;
   const pending = mp.filter((p) => p.status === 'pending');
-  const unpaid = active.filter((x) => !payOf(x.user_id) || payOf(x.user_id).status === 'rejected');
+  const unpaid = active.filter((x) => x.user_id !== house.rent_collector && (!payOf(x.user_id) || payOf(x.user_id).status === 'rejected'));
+
+  // keep a real record of the collector's own share for months up to now, so history and statements stay right
+  useEffect(() => {
+    if (!isCollector || !colShare || !loaded) return;
+    const ex = real.find((p) => p.user_id === me.user_id);
+    if (!ex && month > isoDate(monthStart())) return; // future months: only fix an existing record
+    if (ex?.status === 'confirmed' && toFils(ex.amount) === colShare) return;
+    (async () => {
+      const now = new Date().toISOString();
+      let id = ex?.id;
+      if (!id) {
+        const { data, error } = await supabase.from('rent_payments').insert({ house_id: house.id, month, user_id: me.user_id, amount: colShare / 1000, status: 'pending', submitted_at: now }).select('id').single();
+        if (error) return; id = data.id;
+      }
+      const { error } = await supabase.from('rent_payments').update({ status: 'confirmed', amount: colShare / 1000, decided_by: me.user_id, decided_at: now }).eq('id', id);
+      if (!error) load();
+    })();
+  }, [isCollector, month, colShare, loaded, pays]);
 
   async function submit() {
     setBusy(true);
@@ -52,6 +85,22 @@ export default function Rent() {
     body: `هلا ${x.display_name} 👋\nتذكير بإيجار ${monthLabel(m)}: حصتك ${fmt(shareOf(x.user_id) / 1000)}\nارفع إيصال التحويل من صفحة الإيجار` });
   const shift = (n) => setM(new Date(m.getFullYear(), m.getMonth() + n, 1));
 
+  if (!total && start && month < start) return (
+    <>
+      <Header title={`إيجار ${MONTHS[m.getMonth()]}`} icon="key" right={<div className="row" style={{ gap: 6 }}>
+        <button className="ic icl" onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon n="chevR" /></button><button className="ic icl" onClick={() => shift(1)} aria-label="الشهر التالي"><Icon n="chevL" /></button>
+        {isAdmin && <button className="ic icl" onClick={() => setSheet('settings')} aria-label="إعدادات الإيجار"><Icon n="sliders" /></button>}
+      </div>} />
+      <div className="content"><div className="card empty">
+        <Icon n="calendar" />
+        <div className="t" style={{ color: 'var(--g8)', margin: '8px 0' }}>الإيجار يبدأ من {monthLabel(new Date(start + 'T00:00'))}</div>
+        <div>ما في إيجار على {monthLabel(m)}</div>
+        <button className="btn o" style={{ marginTop: 12 }} onClick={() => setM(new Date(start + 'T00:00'))}>روح لشهر البداية</button>
+      </div></div>
+      {sheet === 'settings' && <RentSettings house={house} active={active} m={m} rentFor={rentFor} rentChanges={rentChanges} pays={pays} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); load(); }} />}
+    </>
+  );
+
   if (!total) return (
     <>
       <Header title="الإيجار" icon="key" />
@@ -60,15 +109,15 @@ export default function Rent() {
         <div className="t" style={{ color: 'var(--g8)', margin: '8px 0' }}>لم يُحدد مبلغ الإيجار بعد</div>
         {isAdmin ? <button className="btn" onClick={() => setSheet('settings')}>تحديد الإيجار والمحصّل</button> : <div>اطلب من مدير السكن تحديد الإيجار</div>}
       </div></div>
-      {sheet === 'settings' && <RentSettings house={house} active={active} m={m} rentFor={rentFor} rentChanges={rentChanges} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
+      {sheet === 'settings' && <RentSettings house={house} active={active} m={m} rentFor={rentFor} rentChanges={rentChanges} pays={pays} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); load(); }} />}
     </>
   );
 
-  const status = (p) => !p ? <span className="pill pr">لم يدفع</span> : p.status === 'confirmed' ? <span className="pill pg">مدفوع ✓</span> : p.status === 'pending' ? <span className="pill pa">بانتظار التأكيد</span> : <span className="pill pr">مرفوض</span>;
+  const status = (p) => p?.self || (p?.status === 'confirmed' && p.user_id === house.rent_collector && p.decided_by === p.user_id) ? <span className="pill pg">المحصّل ✓</span> : !p ? <span className="pill pr">لم يدفع</span> : p.status === 'confirmed' ? <span className="pill pg">مدفوع ✓</span> : p.status === 'pending' ? <span className="pill pa">بانتظار التأكيد</span> : <span className="pill pr">مرفوض</span>;
 
   return (
     <>
-      <Header title={`إيجار ${MONTHS[m.getMonth()]}`} icon="key" sub={`المحصّل: ${nameOf(house.rent_collector)} · يستحق يوم ${house.rent_due_day}`}
+      <Header title={`إيجار ${MONTHS[m.getMonth()]}`} icon="key" sub={`المحصّل: ${nameOf(house.rent_collector)} · يستحق يوم ${house.rent_due_day}${start ? ` · من ${monthLabel(new Date(start + 'T00:00'))}` : ''}`}
         right={<div className="row" style={{ gap: 6 }}>
           <button className="ic icl" onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon n="chevR" /></button><button className="ic icl" onClick={() => shift(1)} aria-label="الشهر التالي"><Icon n="chevL" /></button>
           {isAdmin && <button className="ic icl" onClick={() => setSheet('settings')} aria-label="إعدادات الإيجار"><Icon n="sliders" /></button>}
@@ -91,16 +140,21 @@ export default function Rent() {
             {status(mine)}
           </div>
         </div>
+        {isAdmin && <button className="card row" onClick={() => setSheet('collector')}>
+          <div className="row" style={{ gap: 10 }}><Avatar m={memberOf(house.rent_collector)} size="sm" /><div style={{ textAlign: 'right' }}><div className="t">المحصّل: {nameOf(house.rent_collector) || 'ما في'}</div><div className="s">اللي يستلم الإيجار ويأكد الإيصالات</div></div></div>
+          <span className="btn sm o">تغيير</span>
+        </button>}
         {house.rent_collector && <Wamd collector={memberOf(house.rent_collector)} amount={shareOf(me.user_id) / 1000} canEdit={isCollector || isAdmin} isCollector={isCollector} showPay={!isCollector && (!mine || mine.status === 'rejected')} onSaved={reload} />}
-        {(!mine || mine.status === 'rejected' || mine.status === 'pending') && <>
+        {isCollector && colShare > 0 && <div className="banner info"><Icon n="check" />أنت المحصّل، فحصتك ({fmt(colShare / 1000)}) محسوبة مستلمة. دورك تأكد أو ترفض إيصالات الباقين.</div>}
+        {!isCollector && (!mine || mine.status === 'rejected' || mine.status === 'pending') && <>
           {mine?.status === 'rejected' && <div className="banner pr"><Icon n="alert" />المحصّل رفض الإيصال السابق. ارفع إيصال صحيح.</div>}
           {mine?.status === 'pending' ? (
             <div className="card row"><div className="row" style={{ gap: 10 }}><div className="ico"><Icon n="refresh" /></div><div><div className="t">بانتظار التأكيد</div><div className="s">سيؤكد {nameOf(house.rent_collector)} الاستلام</div></div></div>
               {mine.receipt_path && <button className="btn sm o" onClick={() => openReceipt(mine.receipt_path)}>الإيصال</button>}</div>
           ) : <>
             <FilePick file={file} onChange={setFile} label="إرفاق إيصال التحويل" hint="سكرين شوت من تطبيق البنك" />
-            {!isCollector && <div className="banner info"><Icon n="chat" />بدل الواتساب: ارفع الإيصال هنا ويوصل لـ{nameOf(house.rent_collector)} مباشرة</div>}
-            <button className="btn l" style={{ height: 58, fontSize: 18 }} disabled={busy || (!file && !isCollector)} onClick={submit}>{busy ? '...' : <><Icon n="check" />دفعت</>}</button>
+            {<div className="banner info"><Icon n="chat" />بدل الواتساب: ارفع الإيصال هنا ويوصل لـ{nameOf(house.rent_collector)} مباشرة</div>}
+            <button className="btn l" style={{ height: 58, fontSize: 18 }} disabled={busy || !file} onClick={submit}>{busy ? '...' : <><Icon n="check" />دفعت</>}</button>
           </>}
         </>}
 
@@ -135,7 +189,8 @@ export default function Rent() {
           <div className="row" style={{ gap: 10 }}><div className="ico"><Icon n="archive" /></div><div style={{ textAlign: 'right' }}><div className="t">أرشيف الإيصالات</div><div className="s">كل إيصالات الإيجار حسب الشهر</div></div></div><span className="s"><Icon n="chevL" /></span>
         </button>
       </div>
-      {sheet === 'settings' && <RentSettings house={house} active={active} m={m} rentFor={rentFor} rentChanges={rentChanges} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
+      {sheet === 'settings' && <RentSettings house={house} active={active} m={m} rentFor={rentFor} rentChanges={rentChanges} pays={pays} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); load(); }} />}
+      {sheet === 'collector' && <CollectorSheet house={house} active={active} pending={pending.length} nameOf={nameOf} onClose={() => setSheet(null)} onDone={() => { setSheet(null); reload(); }} />}
       {sheet === 'archive' && (
         <Sheet title="أرشيف الإيصالات" onClose={() => setSheet(null)}>
           {[...new Set(pays.map((p) => p.month))].map((mo) => (
@@ -159,8 +214,70 @@ export default function Rent() {
   );
 }
 
-function RentSettings({ house, active, m, rentFor, rentChanges, onClose, onDone }) {
+// admins pick who collects the rent; the new collector reviews receipts from now on
+function CollectorSheet({ house, active, pending, nameOf, onClose, onDone }) {
+  const [col, setCol] = useState(house.rent_collector);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (col === house.rent_collector) return onClose();
+    if (!await ask(`تغيير محصّل الإيجار إلى ${nameOf(col)}؟${pending ? `\n\nفي ${pending} إيصال بانتظار التأكيد، راح تنتقل مراجعتها لـ${nameOf(col)}.` : ''}`, { ok: 'تغيير' })) return;
+    setBusy(true);
+    const { error } = await supabase.from('houses').update({ rent_collector: col }).eq('id', house.id);
+    setBusy(false);
+    if (error) return notify(error.message);
+    onDone();
+  }
+  return (
+    <Sheet title="محصّل الإيجار" onClose={onClose}>
+      <div className="s">المحصّل يستلم تحويلات الإيجار ويأكد أو يرفض الإيصالات. حصته تنحسب مستلمة تلقائياً.</div>
+      <div className="card" style={{ padding: '6px 16px' }}>
+        {active.map((x) => (
+          <button key={x.user_id} className="li" style={{ width: '100%' }} onClick={() => setCol(x.user_id)}>
+            <Avatar m={x} />
+            <div className="grow" style={{ textAlign: 'right' }}>{x.user_id === house.rent_collector && <div className="s">المحصّل الحالي</div>}</div>
+            <span className={'pill ' + (col === x.user_id ? 'pg' : 'pl')}>{col === x.user_id ? 'المحصّل ✓' : 'اختيار'}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn l" disabled={busy || !col} onClick={save}>{busy ? '...' : 'حفظ'}</button>
+    </Sheet>
+  );
+}
+
+function RentSettings({ house, active, m, rentFor, rentChanges, pays = [], onClose, onDone }) {
   const cur = monthStart();
+  const start0 = rentStart(rentChanges);
+  const firstPay = pays.reduce((a, p) => (!a || p.month < a ? p.month : a), null);
+  const [start, setStart] = useState((start0 || firstPay || isoDate(cur)).slice(0, 7));
+  const [startBusy, setStartBusy] = useState(false);
+  const startMonth = start + '-01';
+  const early = pays.filter((p) => p.month < startMonth && p.status !== 'rejected');
+  // move a payment made before the start to the start month, unless that person already has one there
+  const movable = early.filter((p) => !pays.some((x) => x.user_id === p.user_id && x.month === startMonth));
+  async function saveStart(move) {
+    if (!/^\d{4}-\d{2}$/.test(start)) return notify('اختر الشهر');
+    setStartBusy(true);
+    try {
+      const amt = rentFor(new Date(startMonth + 'T00:00')) || rentFor(cur) || Number(house.rent_amount) || 0;
+      if (!amt) throw new Error('حدد مبلغ الإيجار أول');
+      const before = rentChanges.filter((c) => c.from_month < startMonth);
+      if (before.length) { const { error } = await supabase.from('rent_changes').delete().in('id', before.map((c) => c.id)); if (error) throw error; }
+      const { error: e1 } = await supabase.from('rent_changes').insert({ house_id: house.id, from_month: '2000-01-01', amount: 0, note: 'قبل بداية الإيجار' });
+      if (e1) throw e1;
+      const at = rentChanges.find((c) => c.from_month === startMonth);
+      const { error: e2 } = at ? await supabase.from('rent_changes').update({ amount: Number(at.amount) || amt }).eq('id', at.id)
+        : await supabase.from('rent_changes').insert({ house_id: house.id, from_month: startMonth, amount: amt, note: 'بداية الإيجار' });
+      if (e2) throw e2;
+      let stuck = 0;
+      if (move) for (const p of movable) {
+        const { data, error } = await supabase.from('rent_payments').update({ month: startMonth }).eq('id', p.id).select('id');
+        if (error || !data?.length) stuck++;
+      }
+      await supabase.from('houses').update({ rent_amount: amt }).eq('id', house.id);
+      if (stuck) await notify(`ما قدرت أنقل ${stuck} ${stuck === 1 ? 'دفعة' : 'دفعات'} مأكدة. المحصّل يقدر ينقلها من نفس المكان.`);
+      onDone();
+    } catch (e) { notify(e.message); setStartBusy(false); }
+  }
   const [from, setFrom] = useState(isoDate(m < cur ? cur : m).slice(0, 7));
   const [amount, setAmount] = useState(() => { const a = rentFor(m); return a ? a.toFixed(3) : ''; });
   const [note, setNote] = useState('');
@@ -200,9 +317,18 @@ function RentSettings({ house, active, m, rentFor, rentChanges, onClose, onDone 
   return (
     <Sheet title="إعدادات الإيجار" onClose={onClose}>
       <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="row"><span className="lbl" style={{ margin: 0 }}>بداية الإيجار</span><input type="month" className="inp" style={{ width: 170 }} value={start} onChange={(e) => setStart(e.target.value)} /></div>
+        <div className="s">أول شهر عليه إيجار. الشهور اللي قبله ما عليها شي.</div>
+        {early.length > 0 && <div className="banner info"><Icon n="alert" />{early.length === 1 ? `${'دفعة'} وحدة` : `${early.length} دفعات`} مسجّلة قبل {monthLabel(new Date(startMonth + 'T00:00'))} ({[...new Set(early.map((p) => monthLabel(new Date(p.month + 'T00:00'))))].join('، ')}).{movable.length > 0 && ` تقدر تنقلها لشهر البداية عشان تنحسب له.`}</div>}
+        {(start0 ? startMonth !== start0 : true) && <div className="row" style={{ gap: 8 }}>
+          {early.length > 0 && movable.length > 0 && <button className="btn l sm" style={{ flex: 1 }} disabled={startBusy} onClick={() => saveStart(true)}>{startBusy ? '...' : 'حفظ ونقل الدفعات'}</button>}
+          <button className={'btn sm ' + (early.length && movable.length ? 'o' : 'l')} style={{ flex: 1 }} disabled={startBusy} onClick={() => saveStart(false)}>{startBusy ? '...' : 'حفظ البداية'}</button>
+        </div>}
+      </div>
+      <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <span className="lbl" style={{ textAlign: 'center', margin: 0 }}>الإيجار الشهري الكامل (د.ك)</span>
         <AmountInput value={amount} onChange={setAmount} />
-        <div className="row"><span className="lbl" style={{ margin: 0 }}>يطبّق من شهر</span><input type="month" className="inp" style={{ width: 170 }} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="row"><span className="lbl" style={{ margin: 0 }}>المبلغ الجديد من شهر</span><input type="month" className="inp" style={{ width: 170 }} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         {amtChanged && <>
           <input className="inp" placeholder="ملاحظة (اختياري) مثلاً: تجديد العقد" value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="banner info"><Icon n="calendar" />من {monthLabel(new Date(fromMonth + 'T00:00'))} وطالع يصير {fmt(toFils(amount) / 1000)} بدل {fmt(oldAmt)}. الشهور اللي قبله تبقى على المبلغ القديم.</div>
@@ -219,7 +345,7 @@ function RentSettings({ house, active, m, rentFor, rentChanges, onClose, onDone 
           {history.map((c, i) => (
             <div className="li" key={c.id}>
               <div className="ico"><Icon n="calendar" /></div>
-              <div className="grow"><div className="t">{c.from_month === '2000-01-01' ? 'المبلغ الأساسي' : `من ${monthLabel(new Date(c.from_month + 'T00:00'))}`}</div>{c.note && <div className="s">{c.note}</div>}</div>
+              <div className="grow"><div className="t">{c.from_month === '2000-01-01' ? (Number(c.amount) ? 'المبلغ الأساسي' : 'قبل بداية الإيجار') : `من ${monthLabel(new Date(c.from_month + 'T00:00'))}`}</div>{c.note && <div className="s">{c.note}</div>}</div>
               <div className="t" dir="ltr">{fmt(c.amount, { cur: false })}</div>
               {c.from_month !== '2000-01-01' && <button className="s" onClick={() => removeChange(c)} aria-label="حذف"><Icon n="trash" /></button>}
             </div>
