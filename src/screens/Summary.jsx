@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { directTransfers, houseState } from '../lib/balances';
 import { fmt, isoDate, monthLabel, monthStart, shortDate, splitFils, toFils } from '../lib/money';
 import { Avatar, CatIcon, catOf, Header, Icon, waLink } from '../lib/ui';
+import { exportPdf } from '../lib/pdf';
+import { notify } from '../lib/dialog';
 
 // Monthly report: what was spent, who paid, each member's share, rent status, open balances.
 export default function Summary() {
@@ -14,6 +16,14 @@ export default function Summary() {
   useEffect(() => { supabase.from('rent_payments').select('*').eq('house_id', house.id).eq('month', month).then(({ data }) => setPays(data || [])); }, [house.id, month]);
   const shift = (n) => setM(new Date(m.getFullYear(), m.getMonth() + n, 1));
   const isNow = monthStart().getTime() === m.getTime();
+  const sheetRef = useRef(null);
+  const [making, setMaking] = useState(false);
+  async function savePdf() {
+    setMaking(true);
+    try { await exportPdf(sheetRef.current, `sakn-summary-${month.slice(0, 7)}.pdf`); }
+    catch (e) { notify('ما قدرنا نسوي ملف PDF: ' + (e?.message || e)); }
+    setMaking(false);
+  }
 
   const r = useMemo(() => {
     const ex = data.expenses.filter((e) => { const d = new Date(e.spent_on); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); });
@@ -63,7 +73,8 @@ export default function Summary() {
           <button className="ic icl" onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon n="chevR" /></button>
           <button className="ic icl" onClick={() => shift(1)} disabled={isNow} style={{ opacity: isNow ? 0.4 : 1 }} aria-label="الشهر التالي"><Icon n="chevL" /></button>
         </div>} />
-      <div className="content">
+      <div className="content" ref={sheetRef}>
+        <div className="pdf-only pdf-title">ملخص {house.name} · {monthLabel(m)}</div>
         <div className="hero">
           <div className="s">إجمالي {monthLabel(m)}</div>
           <div className="big">{fmt(r.total / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
@@ -76,7 +87,7 @@ export default function Summary() {
         </div>
 
         <div className="row noprint" style={{ gap: 10 }}>
-          <button className="btn l" style={{ flex: 1 }} onClick={() => window.print()}><Icon n="print" />طباعة / PDF</button>
+          <button className="btn l" style={{ flex: 1 }} onClick={savePdf} disabled={making}><Icon n="print" />{making ? 'جاري التجهيز...' : 'تصدير PDF'}</button>
           <a className="btn o" style={{ flex: 1 }} href={waLink(text)} target="_blank"><Icon n="chat" />واتساب</a>
         </div>
 
