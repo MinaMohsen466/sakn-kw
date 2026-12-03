@@ -283,7 +283,20 @@ html,body{overscroll-behavior-y:contain}
 .pet-stage{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;align-items:flex-end;gap:4px}
 .pet-say{position:absolute;top:16px;left:16px;max-width:60%;background:#fff;border-radius:16px;padding:7px 12px;font-size:13px;font-weight:800;color:var(--g8);box-shadow:0 6px 18px rgba(8,42,32,.12)}
 .pet-away{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--g8);text-align:center;padding:20px}
-.pet-away .i{width:34px;height:34px}.pet-away .btn{width:auto;padding:0 16px}
+.pet-away .i{width:34px;height:34px}.pet-away .btn{width:auto;padding:0 20px}
+.pet-away b{font-size:15px}
+.pa-sign{position:absolute;top:16px;left:16px;display:flex;align-items:center;gap:6px;background:#fff;border-radius:12px;padding:6px 12px;font-size:13px;font-weight:800;color:var(--g8);box-shadow:0 6px 18px rgba(8,42,32,.12);transform:rotate(-4deg)}
+.pa-sign .i{width:18px;height:18px}
+.pa-ghost{opacity:.22;filter:grayscale(1);line-height:0}
+.sec .link{font-size:12.5px;color:var(--g6);font-weight:700}
+/* home: visit card (my cat is away / a guest cat is here) */
+.visit-card{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.visit-card.col{flex-direction:column;align-items:stretch}.visit-card .grow{min-width:0}
+.visit-card.in{border:1.5px solid var(--lime2);background:#F7FDEB}
+.visit-cats{display:flex;align-items:flex-end;flex-shrink:0;height:58px;padding:0 4px;border-radius:16px;background:linear-gradient(180deg,#FFF8EA,#F7E3C4);overflow:hidden}
+.visit-cats .catart{margin-bottom:-6px}
+.visit-cats .away{opacity:.35;filter:grayscale(1)}
+.visit-card .btn{width:auto;padding:0 12px;flex-shrink:0}
 .bob{animation:petbob 3.2s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes petbob{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,.985)}}
 .pet-stats{display:flex;flex-direction:column;gap:10px}

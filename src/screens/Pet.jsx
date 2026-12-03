@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { ask, notify } from '../lib/dialog';
 import { Header, Icon, Sheet } from '../lib/ui';
 import { PetIcon, PET_KIND_ICON } from '../lib/peticons';
-import { Cat, CatFace, COLORS, mood, moodOf, myPet, petAction, sleeping, stats, toggleWear, usePets, wearFor } from '../lib/pets';
+import { Cat, CatFace, COLORS, mood, moodOf, myPet, petAction, since, sleeping, stats, toggleWear, usePets, wearFor } from '../lib/pets';
 
 // My cat (or the house cat): care, clothes, visits.
 export default function Pet() {
@@ -73,16 +73,20 @@ export default function Pet() {
       <div className="content">
         <div className="pet-room">
           <div className="pet-win" /><div className="pet-floor" />
-          {away ? (host
-            ? <Room pet={host} guests={[pet]} asleep={false} s={stats(host)} scene={scene?.k} sceneAt={scene?.at} />
-            : <div className="pet-away"><Icon n="door" /><b>{pet.name} في زيارة عند {nameOf(pet.visiting)}</b></div>
+          {away ? (
+            // she is not home: an empty room with a note on the door and one clear way to bring her back
+            <div className="pet-away">
+              <span className="pa-sign"><Icon n="door" />في زيارة</span>
+              <span className="pa-ghost"><Cat pet={pet} w={92} /></span>
+              <b>{pet.name} عند {nameOf(pet.visiting)}{pet.visit_at ? ` · ${since(pet.visit_at)}` : ''}</b>
+              <button className="btn l" disabled={!!busy} onClick={() => act('return')}><Icon n="home" />رجّع {pet.name} البيت</button>
+            </div>
           ) : (
             <Room pet={pet} guests={guests} asleep={asleep} s={s} scene={scene?.k} sceneAt={scene?.at} />
           )}
-          <div className="pet-say"><CatFace pet={say && sayPet ? sayPet : pet} expr={say ? 'happy' : moodOf(pet)[1]} />{say || (away ? `في زيارة عند ${nameOf(pet.visiting)}` : mood(pet))}</div>
+          {(!away || say) && <div className="pet-say"><CatFace pet={say && sayPet ? sayPet : pet} expr={say ? 'happy' : moodOf(pet)[1]} />{say || mood(pet)}</div>}
         </div>
 
-        {away && <div className="banner info row" style={{ gap: 8 }}><span className="grow"><Icon n="paw" />{host ? `${pet.name} تلعب الحين مع ${host.name} عند ${nameOf(pet.visiting)}.` : `${pet.name} في زيارة.`}</span><button className="btn l sm" style={{ width: 'auto', padding: '0 12px' }} disabled={!!busy} onClick={() => act('return')}><Icon n="home" />رجّعها</button></div>}
         {pet.visit_req && !away && <div className="card pet-req">
           <CatFace pet={pet} expr="happy" size={40} />
           <div className="grow"><div className="t">طلبت زيارة عند {nameOf(pet.visit_req)}</div><div className="s">تنتظر موافقته</div></div>
@@ -98,7 +102,10 @@ export default function Pet() {
             </div>
           </div>
         ))}
-        {away && host && <Together pet={pet} other={host} busy={busy} act={act} />}
+        {away && host && <>
+          <div className="sec">{pet.name} و{host.name} عند {nameOf(pet.visiting)}</div>
+          <Together pet={pet} other={host} busy={busy} act={act} />
+        </>}
 
         {!away && <>
           <div className="card pet-rings">
@@ -114,7 +121,7 @@ export default function Pet() {
         </>}
 
         {guests.map((g) => <div key={g.id}>
-          <div className="sec">{g.name} عندك زيارة ({nameOf(g.owner)})</div>
+          <div className="sec">{g.name} عندك زيارة ({nameOf(g.owner)})<button className="link" disabled={!!busy} onClick={() => act('return', g)}>رجّعها لبيتها</button></div>
           {pet && <Together pet={g} other={pet} busy={busy} act={act} />}
         </div>)}
 

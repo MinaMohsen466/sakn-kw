@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { DayChip } from '../lib/hourglass';
 import { DaySheet } from '../lib/daysheet';
-import { PetBuddy } from '../lib/petbuddy';
+import { PetBuddy, VisitCard } from '../lib/petbuddy';
+import { usePets } from '../lib/pets';
 import { useHouse, go } from '../App';
 import { houseState } from '../lib/balances';
 import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
@@ -32,6 +33,7 @@ export default function Dashboard() {
   const [m, setM] = useState(monthStart());
   const [day, setDay] = useState(false);
   const [shop, setShop] = useState(null); // names of items still missing at home
+  const [pets, reloadPets] = usePets(house);
   useEffect(() => {
     const load = () => supabase.from('shopping_items').select('name').eq('house_id', house.id).is('bought_by', null).order('created_at').limit(50).then(({ data }) => setShop((data || []).map((x) => x.name)));
     load(); window.addEventListener('app:refresh', load);
@@ -99,6 +101,8 @@ export default function Dashboard() {
           {house.show_chores ? <a href="#/chores"><i><Icon n="broom" /></i>المهام</a> : <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>}
         </div>
 
+        <VisitCard pets={pets} reload={reloadPets} />
+
         {shop && (
           <a className="card row admin-entry" href="#/shopping">
             <div className="row grow" style={{ gap: 12 }}><span className={'ico' + (shop.length ? ' hl' : '')}><Icon n="cart" /></span>
@@ -155,7 +159,7 @@ export default function Dashboard() {
         {!monthEx.length && <div className="card empty"><Icon n="receipt" /><div>ما في مصاريف هذا الشهر بعد.<br />اضغط + لإضافة أول مصروف.</div></div>}
       </div>
       {day && <DaySheet onClose={() => setDay(false)} />}
-      {house.pets_mode && house.pets_mode !== 'off' && <PetBuddy />}
+      {house.pets_mode && house.pets_mode !== 'off' && <PetBuddy pets={pets} />}
     </>
   );
 }
