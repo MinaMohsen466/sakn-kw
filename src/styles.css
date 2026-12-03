@@ -593,3 +593,6 @@ html,body{overscroll-behavior-y:contain}
 .shop-tick{width:28px;height:28px;border-radius:50%;border:2px solid var(--g6);background:#fff;flex-shrink:0;display:grid;place-items:center;color:var(--g9)}
 .shop-tick.on{background:linear-gradient(145deg,#D8FF85,#A8E04A);border-color:transparent}
 .li.shop.on .t{text-decoration:line-through;color:var(--muted)}
+.pdf-only{display:none}.pdf-export .pdf-only{display:block}
+.pdf-title{font-size:18px;font-weight:800;color:var(--g9);text-align:center;padding:4px 0 2px}
+@media print{.pdf-only{display:block}}

@@ -5,6 +5,7 @@ import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { emailToPhone, normalizePhone, prettyPhone } from '../lib/phone';
 import { Avatar, Header, Icon, PERMS, permOf } from '../lib/ui';
+import LeaveSheet from './Leave';
 
 // The signed-in user's own account: name, login phone, email, password, sign out.
 export default function Account() {
@@ -16,6 +17,7 @@ export default function Account() {
   const [phone, setPhone] = useState(/^965\d{8}$/.test(loginPhone) ? loginPhone.slice(3) : loginPhone);
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [cur, setCur] = useState('');
   const [note, setNote] = useState({}); const [busy, setBusy] = useState('');
+  const [leaving, setLeaving] = useState(false);
   const say = (k, ok, text) => setNote({ [k]: { ok, text } });
   const Note = ({ k }) => note[k] ? <div className={note[k].ok ? 'banner pg' : 'err'}>{note[k].text}</div> : null;
 
@@ -112,7 +114,9 @@ export default function Account() {
         </div>
 
         <button className="btn o" style={{ color: 'var(--red)' }} onClick={signOut}><Icon n="door" />تسجيل خروج</button>
+        {!isOwner && <button className="link" style={{ color: 'var(--red)' }} onClick={() => setLeaving(true)}>طالع من السكن؟ كشف حساب نهائي وخروج</button>}
       </div>
+      {leaving && <LeaveSheet m={me} onClose={() => setLeaving(false)} onDone={() => setLeaving(false)} />}
     </>
   );
 }
