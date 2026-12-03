@@ -32,7 +32,12 @@ const db = {
   ],
   dm_seed: null,
   poll_votes: [{ message_id: 'c2', user_id: U2, option_idx: 0, house_id: H }, { message_id: 'c2', user_id: U3, option_idx: 0, house_id: H }],
-  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], chat_reactions: [], chores: [], chore_done: [], pets: JSON.parse(localStorage.getItem('mockPets') || '[]'), pet_events: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
+  settlements: [{ id: 's1', house_id: H, from_user: U3, to_user: U1, amount: 5, confirmed: false, created_by: U3, created_at: new Date().toISOString() }], settle_periods: [], period_payments: [], chat_reactions: [], chores: [], chore_done: [], shopping_items: [
+    { id: 'sh1', house_id: H, name: 'غاز', added_by: U2, created_at: new Date(Date.now() - 864e5).toISOString() },
+    { id: 'sh2', house_id: H, name: 'ماي', added_by: U3, created_at: new Date(Date.now() - 4e6).toISOString() },
+    { id: 'sh3', house_id: H, name: 'كلوركس', added_by: U1, created_at: new Date(Date.now() - 3e6).toISOString(), bought_by: U1, bought_at: new Date().toISOString() },
+    { id: 'sh4', house_id: H, name: 'أكياس زبالة', added_by: U2, created_at: new Date(Date.now() - 2e6).toISOString(), bought_by: U3, bought_at: new Date().toISOString() },
+  ], pets: JSON.parse(localStorage.getItem('mockPets') || '[]'), pet_events: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 if (localStorage.getItem('noChat')) db.chat_messages = [];
 window.__db = db;

@@ -20,6 +20,7 @@ import Waiting from './screens/Waiting';
 import Admin from './screens/Admin';
 import Chores from './screens/Chores';
 import Pet from './screens/Pet';
+import Shopping from './screens/Shopping';
 import Owner, { isPlatformOwner } from './screens/Owner';
 import { PullToRefresh } from './lib/pull';
 import { ChorePopup } from './lib/chorepop';
@@ -161,6 +162,7 @@ export default function App() {
   else if (route === '/admin') Screen = Admin;
   else if (route === '/chores') Screen = Chores;
   else if (route === '/pet') Screen = Pet;
+  else if (route === '/shopping') Screen = Shopping;
   const base = '/' + ((route.split('/')[1] || '').split('?')[0]);
 
   return (
