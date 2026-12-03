@@ -83,6 +83,17 @@ export function usePets(house) {
   }, [load]);
   return [pets, load];
 }
+// how long ago, in short Kuwaiti words
+export function since(t) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
+  if (m < 2) return 'من شوي';
+  if (m < 60) return `من ${m} دقيقة`;
+  const h = Math.round(m / 60);
+  if (h < 24) return h === 1 ? 'من ساعة' : h === 2 ? 'من ساعتين' : `من ${h} ساعات`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'من يوم' : d === 2 ? 'من يومين' : `من ${d} أيام`;
+}
+
 export const myPet = (house, pets, uid) => (pets || []).find((p) => (house.pets_mode === 'house' ? !p.owner : p.owner === uid));
 
 export async function petAction(pet, kind, host) {

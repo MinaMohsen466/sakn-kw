@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useHouse, go } from '../App';
 import { Icon } from './ui';
-import { Cat, CatBack, CatFace, myPet, stats, sleeping, usePets } from './pets';
+import { Cat, CatBack, CatFace, myPet, petAction, since, stats, sleeping } from './pets';
+import { notify } from './dialog';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -32,9 +33,51 @@ function Scratches({ list }) {
     </div>, document.body);
 }
 
-export function PetBuddy() {
+// Home card for visits, so nobody has to dig into the cat screen:
+// - my cat is away: it is gone from my screen, this says where it is and brings it back
+// - my cat asked to visit someone: waiting, with cancel
+// - a guest cat is here: it shows up on my home, with play / send home
+export function VisitCard({ pets, reload }) {
+  const { house, me, nameOf } = useHouse();
+  const [busy, setBusy] = useState('');
+  if (!pets || house.pets_mode !== 'each') return null;
+  const mine = myPet(house, pets, me.user_id);
+  const guests = pets.filter((x) => x.visiting === me.user_id && x.id !== mine?.id);
+  const run = async (e, p, kind, done) => {
+    e.preventDefault(); e.stopPropagation();
+    setBusy(kind + p.id);
+    try { const note = await petAction(p, kind); const msg = typeof done === 'function' ? done(note) : done; if (msg) notify(msg); await reload?.(); } catch (er) { notify(er.message); }
+    setBusy('');
+  };
+  const cards = [];
+  if (mine?.visiting) cards.push(
+    <a key="away" className="card visit-card" href="#/pet">
+      <span className="visit-cats"><Cat pet={mine} w={56} className="away" /></span>
+      <div className="grow"><div className="t">{mine.name} في زيارة</div><div className="s">عند {nameOf(mine.visiting)}{mine.visit_at ? ` · ${since(mine.visit_at)}` : ''}</div></div>
+      <button className="btn l sm" disabled={!!busy} onClick={(e) => run(e, mine, 'return', `${mine.name} رجعت البيت`)}><Icon n="home" />رجّعها</button>
+    </a>);
+  else if (mine?.visit_req) cards.push(
+    <a key="req" className="card visit-card" href="#/pet">
+      <span className="visit-cats"><Cat pet={mine} w={56} /></span>
+      <div className="grow"><div className="t">{mine.name} تنتظر</div><div className="s">طلبت زيارة عند {nameOf(mine.visit_req)}</div></div>
+      <button className="btn o sm" disabled={!!busy} onClick={(e) => run(e, mine, 'cancel')}>إلغاء</button>
+    </a>);
+  guests.forEach((g) => cards.push(
+    <a key={g.id} className="card visit-card in col" href="#/pet">
+      <div className="row grow" style={{ gap: 12, width: '100%' }}>
+        <span className="visit-cats">{mine && <Cat pet={mine} w={50} />}<Cat pet={g} w={56} happy /></span>
+        <div className="grow"><div className="t">{g.name} عندك زيارة</div><div className="s">قطّة {nameOf(g.owner)}{g.visit_at ? ` · ${since(g.visit_at)}` : ''}</div></div>
+      </div>
+      <div className="row" style={{ gap: 8, width: '100%' }}>
+        {mine && <button className="btn l sm" style={{ flex: 1 }} disabled={!!busy} onClick={(e) => run(e, g, 'together', (n) => `${g.name} و${mine.name} ${n}`)}><Icon n="paw" />العبوا مع بعض</button>}
+        <button className="btn o sm" style={{ flex: 1 }} disabled={!!busy} onClick={(e) => run(e, g, 'return', `${g.name} رجعت لبيتها`)}><Icon n="home" />رجّعها لبيتها</button>
+      </div>
+    </a>));
+  return cards.length ? <>{cards}</> : null;
+}
+
+export function PetBuddy({ pets }) {
   const { house, me, unread, dmUnread } = useHouse();
-  const [pets] = usePets(house);
   const pet = pets && myPet(house, pets, me.user_id);
   const [x, setX] = useState(40);
   const [y, setY] = useState(40);
