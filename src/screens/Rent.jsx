@@ -2,10 +2,11 @@ import { ask, notify } from '../lib/dialog';
 import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
-import { fmt, isoDate, monthLabel, monthStart, shortDate, splitFils, toFils, MONTHS } from '../lib/money';
+import { fmt, isoDate, monthLabel, monthStart, shortDate, toFils, MONTHS } from '../lib/money';
 import { AmountInput, Avatar, Crystal, FilePick, Header, Icon, Sheet } from '../lib/ui';
 import { openReceipt, uploadReceipt } from '../lib/receipts';
 import { sendReminder } from '../lib/remind';
+import { exemptIn, isAway, rentShares } from '../lib/away';
 
 // rent start month: a zero base amount followed by the first real amount
 export function rentStart(changes) {
@@ -16,7 +17,7 @@ export function rentStart(changes) {
 const nextMonth = (iso) => { const d = new Date(iso + 'T00:00'); return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 1)); };
 
 export default function Rent() {
-  const { house, active, me, isAdmin, nameOf, memberOf, reload, rentFor, rentChanges } = useHouse();
+  const { house, active, me, isAdmin, nameOf, memberOf, reload, rentFor, rentChanges, rentExempt } = useHouse();
   const start = rentStart(rentChanges);
   const [m, setM] = useState(() => start && start > isoDate(monthStart()) ? new Date(start + 'T00:00') : monthStart());
   const [pays, setPays] = useState([]);
@@ -30,7 +31,10 @@ export default function Rent() {
 
   const total = toFils(rentFor(m));
   const changedThisMonth = rentChanges.some((c) => c.from_month === month && c.from_month !== '2000-01-01' && c.from_month !== start);
-  const shares = splitFils(total, active.map((x) => Number(x.rent_weight) || 0));
+  // members an admin took out of this month's rent; their share is spread over the rest
+  const exempt = exemptIn(rentExempt, month);
+  const billed = active.filter((x) => !exempt.has(x.user_id));
+  const shares = rentShares(total, active, month, rentExempt);
   const shareOf = (uid) => shares[active.findIndex((x) => x.user_id === uid)] || 0;
   const isCollector = house.rent_collector === me.user_id;
   // the collector holds the rent money, so their own share counts as received without a pay step
@@ -41,10 +45,11 @@ export default function Rent() {
     : real;
   const payOf = (uid) => mp.find((p) => p.user_id === uid);
   const mine = payOf(me.user_id);
-  const confirmedF = mp.filter((p) => p.status === 'confirmed').reduce((a, p) => a + toFils(p.amount), 0);
-  const nConfirmed = mp.filter((p) => p.status === 'confirmed').length;
+  const confirmedF = mp.filter((p) => p.status === 'confirmed' && !exempt.has(p.user_id)).reduce((a, p) => a + toFils(p.amount), 0);
+  const nConfirmed = mp.filter((p) => p.status === 'confirmed' && !exempt.has(p.user_id)).length;
   const pending = mp.filter((p) => p.status === 'pending');
-  const unpaid = active.filter((x) => x.user_id !== house.rent_collector && (!payOf(x.user_id) || payOf(x.user_id).status === 'rejected'));
+  const unpaid = billed.filter((x) => x.user_id !== house.rent_collector && (!payOf(x.user_id) || payOf(x.user_id).status === 'rejected'));
+  const iExempt = exempt.has(me.user_id);
 
   // keep a real record of the collector's own share for months up to now, so history and statements stay right
   useEffect(() => {
@@ -84,6 +89,20 @@ export default function Rent() {
   const remindOne = (x) => sendReminder({ house, me, to: x.user_id, toName: x.display_name, link: '/rent',
     body: `هلا ${x.display_name} 👋\nتذكير بإيجار ${monthLabel(m)}: حصتك ${fmt(shareOf(x.user_id) / 1000)}\nارفع إيصال التحويل من صفحة الإيجار` });
   const shift = (n) => setM(new Date(m.getFullYear(), m.getMonth() + n, 1));
+  async function toggleExempt(x) {
+    const p = payOf(x.user_id);
+    if (exempt.has(x.user_id)) {
+      if (!await ask(`إلغاء إعفاء ${x.display_name} من إيجار ${monthLabel(m)}؟\nبترجع عليه حصته، وحصص الباقين بتنزل.`, { ok: 'إلغاء الإعفاء' })) return;
+      const { error } = await supabase.from('rent_exemptions').delete().eq('house_id', house.id).eq('month', month).eq('user_id', x.user_id);
+      if (error) return notify(error.message);
+    } else {
+      const warn = p && !p.self && p.status !== 'rejected' ? `\n\nتنبيه: ${x.display_name} ${p.status === 'confirmed' ? 'دافع' : 'رافع إيصال'} لهذا الشهر، رجّعوا له المبلغ بينكم.` : '';
+      if (!await ask(`إعفاء ${x.display_name} من إيجار ${monthLabel(m)}؟\nحصته (${fmt(shareOf(x.user_id) / 1000)}) تتوزع على الباقين حسب نسبهم.${warn}`, { ok: 'إعفاء' })) return;
+      const { error } = await supabase.from('rent_exemptions').insert({ house_id: house.id, month, user_id: x.user_id });
+      if (error) return notify(error.message);
+    }
+    reload();
+  }
 
   if (!total && start && month < start) return (
     <>
@@ -131,22 +150,23 @@ export default function Rent() {
               <div className="big" style={{ fontSize: 30 }}>{fmt(confirmedF / 1000, { cur: false })}</div>
               <div className="s">من {fmt(total / 1000)}{changedThisMonth && <span className="pill pl" style={{ marginRight: 6 }}>إيجار جديد</span>}</div>
             </div>
-            <div className="ring" style={{ background: `conic-gradient(#A8E04A 0 ${(nConfirmed / Math.max(1, active.length)) * 100}%, rgba(255,255,255,.15) 0 100%)` }}>
-              <div><b style={{ fontSize: 22 }}>{nConfirmed}/{active.length}</b><span className="s" style={{ fontSize: 11 }}>دفعوا</span></div>
+            <div className="ring" style={{ background: `conic-gradient(#A8E04A 0 ${(nConfirmed / Math.max(1, billed.length)) * 100}%, rgba(255,255,255,.15) 0 100%)` }}>
+              <div><b style={{ fontSize: 22 }}>{nConfirmed}/{billed.length}</b><span className="s" style={{ fontSize: 11 }}>دفعوا</span></div>
             </div>
           </div>
           <div className="row" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.12)' }}>
             <div><div className="s">حصتك · {monthLabel(m)}</div><div className="t" style={{ fontSize: 18 }}>{fmt(shareOf(me.user_id) / 1000)}</div></div>
-            {status(mine)}
+            {iExempt ? <span className="pill pl">معفى</span> : status(mine)}
           </div>
         </div>
         {isAdmin && <button className="card row" onClick={() => setSheet('collector')}>
           <div className="row" style={{ gap: 10 }}><Avatar m={memberOf(house.rent_collector)} size="sm" /><div style={{ textAlign: 'right' }}><div className="t">المحصّل: {nameOf(house.rent_collector) || 'ما في'}</div><div className="s">اللي يستلم الإيجار ويأكد الإيصالات</div></div></div>
           <span className="btn sm o">تغيير</span>
         </button>}
-        {house.rent_collector && <Wamd collector={memberOf(house.rent_collector)} amount={shareOf(me.user_id) / 1000} canEdit={isCollector || isAdmin} isCollector={isCollector} showPay={!isCollector && (!mine || mine.status === 'rejected')} onSaved={reload} />}
+        {iExempt && <div className="banner info"><Icon n="check" />أنت معفى من إيجار {monthLabel(m)}. ما عليك شي هالشهر.</div>}
+        {house.rent_collector && !iExempt && <Wamd collector={memberOf(house.rent_collector)} amount={shareOf(me.user_id) / 1000} canEdit={isCollector || isAdmin} isCollector={isCollector} showPay={!isCollector && (!mine || mine.status === 'rejected')} onSaved={reload} />}
         {isCollector && colShare > 0 && <div className="banner info"><Icon n="check" />أنت المحصّل، فحصتك ({fmt(colShare / 1000)}) محسوبة مستلمة. دورك تأكد أو ترفض إيصالات الباقين.</div>}
-        {!isCollector && (!mine || mine.status === 'rejected' || mine.status === 'pending') && <>
+        {!isCollector && !iExempt && (!mine || mine.status === 'rejected' || mine.status === 'pending') && <>
           {mine?.status === 'rejected' && <div className="banner pr"><Icon n="alert" />المحصّل رفض الإيصال السابق. ارفع إيصال صحيح.</div>}
           {mine?.status === 'pending' ? (
             <div className="card row"><div className="row" style={{ gap: 10 }}><div className="ico"><Icon n="refresh" /></div><div><div className="t">بانتظار التأكيد</div><div className="s">سيؤكد {nameOf(house.rent_collector)} الاستلام</div></div></div>
@@ -174,13 +194,14 @@ export default function Rent() {
 
         <div className="sec">الحالة<span>{fmt(shareOf(me.user_id) / 1000, { cur: false })} حصتك</span></div>
         <div className="card" style={{ padding: '6px 16px' }}>
-          {active.map((x) => { const p = payOf(x.user_id); return (
-            <div className="li" key={x.user_id}>
+          {active.map((x) => { const p = payOf(x.user_id); const ex = exempt.has(x.user_id); return (
+            <div className="li" key={x.user_id} style={ex ? { opacity: 0.7 } : undefined}>
               <Avatar m={x} />
-              <div className="grow"><div className="s">{x.user_id === me.user_id ? 'أنت · ' : ''}{fmt(shareOf(x.user_id) / 1000, { cur: false })}{p?.receipt_path ? ' · ' : ''}{p?.receipt_path && <button className="link s" onClick={() => openReceipt(p.receipt_path)}><Icon n="clip" /> إيصال</button>}</div></div>
+              <div className="grow"><div className="s">{x.user_id === me.user_id ? 'أنت · ' : ''}{isAway(x) ? 'مسافر · ' : ''}{ex ? 'معفى هالشهر' : fmt(shareOf(x.user_id) / 1000, { cur: false })}{p?.receipt_path ? ' · ' : ''}{p?.receipt_path && <button className="link s" onClick={() => openReceipt(p.receipt_path)}><Icon n="clip" /> إيصال</button>}</div></div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-                {status(p)}
-                {(!p || p.status === 'rejected') && x.user_id !== me.user_id && <button className="btn sm o" onClick={() => remindOne(x)}><Icon n="bell" />تذكير</button>}
+                {ex ? <span className="pill pl">معفى</span> : status(p)}
+                {!ex && (!p || p.status === 'rejected') && x.user_id !== me.user_id && <button className="btn sm o" onClick={() => remindOne(x)}><Icon n="bell" />تذكير</button>}
+                {isAdmin && (ex || billed.length > 1) && <button className="link s" onClick={() => toggleExempt(x)}>{ex ? 'إلغاء الإعفاء' : 'إعفاء'}</button>}
               </div>
             </div>); })}
         </div>

@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { directTransfers, houseState } from '../lib/balances';
-import { fmt, isoDate, monthLabel, monthStart, shortDate, splitFils, toFils } from '../lib/money';
+import { fmt, isoDate, monthLabel, monthStart, shortDate, toFils } from '../lib/money';
 import { Avatar, CatIcon, catOf, Header, Icon, waLink } from '../lib/ui';
 import { exportPdf } from '../lib/pdf';
+import { rentShares } from '../lib/away';
 import { notify } from '../lib/dialog';
 
 // Monthly report: what was spent, who paid, each member's share, rent status, open balances.
 export default function Summary() {
-  const { house, active, members, me, data, nameOf, memberOf, rentFor } = useHouse();
+  const { house, active, members, me, data, nameOf, memberOf, rentFor, rentExempt } = useHouse();
   const [m, setM] = useState(() => { const p = new URLSearchParams(location.hash.split('?')[1]).get('m'); return p ? new Date(p + 'T00:00') : monthStart(); });
   const [pays, setPays] = useState([]);
   const month = isoDate(m);
@@ -29,9 +30,9 @@ export default function Summary() {
     const ex = data.expenses.filter((e) => { const d = new Date(e.spent_on); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); });
     const exF = ex.reduce((a, e) => a + toFils(e.amount), 0);
     const rentF = toFils(rentFor(m));
-    const rentShares = splitFils(rentF, active.map((x) => Number(x.rent_weight) || 0));
+    const rentSh = rentShares(rentF, active, isoDate(m), rentExempt);
     const per = {};
-    active.forEach((x, i) => { per[x.user_id] = { paid: 0, share: 0, rent: rentShares[i] || 0 }; });
+    active.forEach((x, i) => { per[x.user_id] = { paid: 0, share: 0, rent: rentSh[i] || 0 }; });
     ex.forEach((e) => {
       per[e.paid_by] = per[e.paid_by] || { paid: 0, share: 0, rent: 0 }; per[e.paid_by].paid += toFils(e.amount);
       e.expense_splits.forEach((s) => { per[s.user_id] = per[s.user_id] || { paid: 0, share: 0, rent: 0 }; per[s.user_id].share += toFils(s.share); });
@@ -40,7 +41,7 @@ export default function Summary() {
     const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
     const top = [...ex].sort((a, b) => toFils(b.amount) - toFils(a.amount)).slice(0, 3);
     return { ex, exF, rentF, per, catList, top, total: exF + rentF };
-  }, [data, m, active, rentFor]);
+  }, [data, m, active, rentFor, rentExempt]);
 
   const transfers = useMemo(() => { if (house.settle_mode === 'pool') return []; const w = houseState(members, data); return directTransfers(w.expenses, w.splits, w.settlements); }, [data, members, house.settle_mode]);
   const rentEach = active.length ? r.rentF / active.length : 0;
@@ -102,7 +103,7 @@ export default function Summary() {
               <div className="grow"><Avatar m={memberOf(u)} size="sm" /></div>
               <span className="t" dir="ltr" style={{ width: 70, textAlign: 'center', fontSize: 13 }}>{fmt(p.paid / 1000, { cur: false })}</span>
               <span className="t" dir="ltr" style={{ width: 70, textAlign: 'center', fontSize: 13 }}>{fmt(p.share / 1000, { cur: false })}</span>
-              <span style={{ width: 70, textAlign: 'center' }}>{!p.rent ? <span className="s">—</span> : rp?.status === 'confirmed' ? <span className="pill pg">مدفوع</span> : rp?.status === 'pending' ? <span className="pill pa">بانتظار</span> : <span className="pill pr">لا</span>}</span>
+              <span style={{ width: 70, textAlign: 'center' }}>{rentExempt?.some((x) => x.month === month && x.user_id === u) ? <span className="pill pl">معفى</span> : !p.rent ? <span className="s">—</span> : rp?.status === 'confirmed' ? <span className="pill pg">مدفوع</span> : rp?.status === 'pending' ? <span className="pill pa">بانتظار</span> : <span className="pill pr">لا</span>}</span>
             </div>); })}
         </div>
         {r.rentF > 0 && <div className="s" style={{ margin: '-4px 6px 0' }}>الإيجار المحصّل: {fmt(rentPaid / 1000)} من {fmt(r.rentF / 1000)}</div>}

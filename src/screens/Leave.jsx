@@ -15,7 +15,7 @@ const ERRS = {
 
 // Final statement + leaving the house. Used by the member themselves (حسابي) and by an admin (السكن).
 export default function LeaveSheet({ m, onClose, onDone }) {
-  const { house, members, active, me, data, rentFor, nameOf, houses } = useHouse();
+  const { house, members, active, me, data, rentFor, rentExempt, nameOf, houses } = useHouse();
   const self = m.user_id === me.user_id;
   const [rentPays, setRentPays] = useState(null);
   const [funds, setFunds] = useState([]);
@@ -24,7 +24,7 @@ export default function LeaveSheet({ m, onClose, onDone }) {
     supabase.from('rent_payments').select('*').eq('house_id', house.id).then(({ data }) => setRentPays(data || []));
     supabase.from('funds').select('custodian').eq('house_id', house.id).then(({ data }) => setFunds(data || []));
   }, [house.id]);
-  const st = useMemo(() => rentPays && leaveStatement({ uid: m.user_id, house, members, active, data, rentPays, rentFor }), [rentPays, m.user_id, house, members, active, data, rentFor]);
+  const st = useMemo(() => rentPays && leaveStatement({ uid: m.user_id, house, members, active, data, rentPays, rentFor, rentExempt }), [rentPays, m.user_id, house, members, active, data, rentFor, rentExempt]);
 
   const who = self ? 'أنت' : m.display_name;
   const blockers = [

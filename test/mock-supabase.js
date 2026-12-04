@@ -18,6 +18,7 @@ const db = {
     { expense_id: 'e2', user_id: U1, share: 4 }, { expense_id: 'e2', user_id: U2, share: 4 }, { expense_id: 'e2', user_id: U3, share: 4 },
     { expense_id: 'e3', user_id: U1, share: 11.667 }, { expense_id: 'e3', user_id: U2, share: 11.667 }, { expense_id: 'e3', user_id: U3, share: 11.666 },
   ], recurring_bills: [{ id: 'b1', house_id: H, name: 'إنترنت زين', category: 'internet', amount: 18, variable: false, day_of_month: 5, payer: U2, active: true }],
+  rent_exemptions: JSON.parse(localStorage.getItem('mockExempt') || '[]'),
   rent_changes: [{ id: 'rc0', house_id: H, from_month: '2000-01-01', amount: 850 }, { id: 'rc1', house_id: H, from_month: (() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 1); return d.toISOString().slice(0, 8) + '01'; })(), amount: 900, note: 'تجديد العقد' }],
   house_docs: [{ id: 'd1', house_id: H, title: 'عقد الإيجار 2026', path: 'h/docs/a.pdf', mime: 'application/pdf', size_bytes: 482000, uploaded_by: U1, created_at: new Date().toISOString() }, { id: 'd2', house_id: H, title: 'بطاقة الكهرباء', path: 'h/docs/b.jpg', mime: 'image/jpeg', size_bytes: 120000, uploaded_by: U2, created_at: new Date().toISOString() }],
   chat_messages: [
@@ -40,6 +41,7 @@ const db = {
   ], pets: JSON.parse(localStorage.getItem('mockPets') || '[]'), pet_events: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 if (localStorage.getItem('noChat')) db.chat_messages = [];
+if (localStorage.getItem('mockAway')) db.members.find((m) => m.user_id === U3).away_since = localStorage.getItem('mockAway');
 window.__db = db;
 let n = 0; const id = () => 'id' + (++n);
 function q(table) {

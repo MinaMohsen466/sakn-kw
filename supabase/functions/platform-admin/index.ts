@@ -157,6 +157,8 @@ Deno.serve(async (req) => {
       await D("rent_payments", (q) => q.eq("user_id", uid));
       await N("rent_payments", "decided_by");
       await N("rent_changes", "created_by");
+      await D("rent_exemptions", (q) => q.eq("user_id", uid));
+      await N("rent_exemptions", "created_by");
       await N("houses", "rent_collector");
       await D("push_subscriptions", (q) => q.eq("user_id", uid));
       await D("members", (q) => q.eq("user_id", uid));
