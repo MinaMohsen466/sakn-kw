@@ -60,9 +60,9 @@ function q(table) {
     neq(k, v) { filters.push((r) => r[k] !== v); return api; },
     gt(k, v) { filters.push((r) => r[k] > v); return api; },
     gte(k, v) { filters.push((r) => r[k] >= v); return api; },
-    limit() { return api; },
+    limit(k) { api._limit = k; return api; },
     in(k, vs) { filters.push((r) => vs.includes(r[k])); return api; },
-    order() { return api; },
+    order(k, o) { api._order = [k, o?.ascending !== false]; return api; },
     single() { single = true; return api; },
     insert(p) { op = 'insert'; payload = p; return api; },
     upsert(p, o) { const keys = (o?.onConflict || 'id').split(','); const arr = Array.isArray(p) ? p : [p]; db[table] = db[table].filter((r) => !arr.some((x) => keys.every((k) => r[k] === x[k]))); op = 'insert'; payload = p; return api; },
@@ -89,6 +89,8 @@ function q(table) {
       if (table === 'members' && sel.includes('houses')) x.houses = db.houses.find((h) => h.id === r.house_id);
       return x;
     });
+    if (api._order) { const [k, asc] = api._order; out.sort((a, b) => String(a[k] ?? '').localeCompare(String(b[k] ?? '')) * (asc ? 1 : -1)); }
+    if (api._limit) out = out.slice(0, api._limit);
     if (api._head) return { count: out.length, data: null, error: null };
     return { data: single ? out[0] : out, error: single && !out[0] ? { message: 'not found' } : null };
   }

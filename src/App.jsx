@@ -50,7 +50,7 @@ function useRoute() {
 export const go = (p) => { location.hash = p; };
 
 const NAV = [
-  ['/', 'home', 'الرئيسية'], ['/expenses', 'receipt', 'المصاريف'], ['/add', 'plus', ''], ['/chat', 'chat', 'الدردشة'], ['/members', 'users', 'السكن'],
+  ['/', 'home', 'الرئيسية'], ['/expenses', 'receipt', 'المصاريف'], ['/add', 'plus', ''], ['/dms', 'chat', 'الدردشة'], ['/members', 'users', 'السكن'],
 ];
 
 export default function App() {
@@ -180,7 +180,7 @@ export default function App() {
           <nav className="nav">
             {NAV.filter(([p]) => p !== '/add' || ctx.can('add_expense')).map(([p, i, l]) => p === '/add'
               ? <a key={p} href="#/add" className="fab" aria-label="إضافة مصروف"><Icon n={i} /></a>
-              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && (base === '/fund' || base === '/docs' || base === '/rent')) || (p === '/chat' && base === '/dms') ? 'on' : ''}><Icon n={i} />{l}{p === '/chat' && unread + dmUnread > 0 && base !== '/chat' && base !== '/dms' && <span className="badge">{unread + dmUnread > 99 ? '99+' : unread + dmUnread}</span>}</a>)}
+              : <a key={p} href={'#' + p} className={base === p || (p === '/expenses' && base === '/bills') || (p === '/members' && (base === '/fund' || base === '/docs' || base === '/rent')) || (p === '/dms' && base === '/chat') ? 'on' : ''}><Icon n={i} />{l}{p === '/dms' && unread + dmUnread > 0 && base !== '/chat' && base !== '/dms' && <span className="badge">{unread + dmUnread > 99 ? '99+' : unread + dmUnread}</span>}</a>)}
           </nav>
         )}
       </div>

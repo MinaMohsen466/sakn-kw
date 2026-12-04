@@ -613,3 +613,6 @@ html,body{overscroll-behavior-y:contain}
 .chat-down .i{width:22px;height:22px}
 .chat-down-n{position:absolute;top:-6px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--g6,#2E8B57);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
 @keyframes chatDownIn{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
+.dm-group .dm-av{background:linear-gradient(145deg,#D8FF85,#A8E04A);color:var(--g9)}.dm-group .dm-av .i{width:24px;height:24px}
+.dm-when{display:inline-flex;align-items:center;gap:4px}.dm-when .i{color:var(--g6)}
+.dm-sec{display:flex;align-items:center;gap:6px;margin:16px 18px 8px;font-size:12.5px;font-weight:700;color:var(--muted)}

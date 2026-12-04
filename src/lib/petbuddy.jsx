@@ -160,7 +160,7 @@ export function PetBuddy({ pets }) {
     const pick = () => {
       if (landRef.current) { landRef.current = false; return; }
       setLanded(false);
-      if (msgs > 0) { const chat = document.querySelector('.nav a[href="#/chat"]'); const W = Math.min(window.innerWidth, 480); const r = chat?.getBoundingClientRect(); setX(r ? Math.round(r.left + r.width / 2 - (window.innerWidth - W) / 2 - 34) : 40); setSpot('peek'); return; }
+      if (msgs > 0) { const chat = document.querySelector('.nav a[href="#/dms"]'); const W = Math.min(window.innerWidth, 480); const r = chat?.getBoundingClientRect(); setX(r ? Math.round(r.left + r.width / 2 - (window.innerWidth - W) / 2 - 34) : 40); setSpot('peek'); return; }
       if (sleeping(pet)) { setSpot('nap'); return; }
       const opts = ['side', 'nap', 'peek', 'side-r'].filter((o) => o !== spotRef.current);
       const o = opts[Math.floor(Math.random() * opts.length)];
@@ -181,7 +181,7 @@ export function PetBuddy({ pets }) {
   // ring the chat tab while the cat points at it
   const pointing = !!pet && !away && !mess && msgs > 0 && !walking && !perched && !climb;
   useEffect(() => {
-    const chat = document.querySelector('.nav a[href="#/chat"]');
+    const chat = document.querySelector('.nav a[href="#/dms"]');
     chat?.classList.toggle('pet-point', pointing);
     return () => chat?.classList.remove('pet-point');
   }, [pointing]);
@@ -286,7 +286,7 @@ export function PetBuddy({ pets }) {
   const s = stats(pet);
   const asleep = sleeping(pet);
   const req = pets.find((x) => x.visit_req === me.user_id);
-  const bubble = msgs > 0 ? { t: `عندك ${msgs} ${msgs > 2 && msgs < 11 ? 'رسائل' : 'رسالة'} جديدة 💬`, s: 'اضغط هنا وأوديك', to: '/chat' }
+  const bubble = msgs > 0 ? { t: `عندك ${msgs} ${msgs > 2 && msgs < 11 ? 'رسائل' : 'رسالة'} جديدة 💬`, s: 'اضغط هنا وأوديك', to: '/dms' }
     : req ? { t: `${req.name} تبي تزورك`, e: 'happy', face: req, s: 'اضغط هنا ووافق أو ارفض', to: '/pet' }
     : s.food < 30 ? { t: 'جوعانة!', e: 'cry', s: 'اضغط هنا وأكّلني', to: '/pet' }
     : s.clean < 25 ? { t: 'أبي أتنظف', e: 'oops', s: 'اضغط هنا', to: '/pet' } : null;
@@ -429,7 +429,7 @@ export function PetBuddy({ pets }) {
   if (!spot) return null;
   // options pop out of the cat in a small arc toward the middle of the screen
   const opts = [
-    ...(bubble?.to === '/chat' ? [{ k: 'chat', l: 'الرسائل', do: () => go('/chat') }] : []),
+    ...(bubble?.to === '/dms' ? [{ k: 'chat', l: 'الرسائل', do: () => go('/dms') }] : []),
     { k: 'paw', l: 'إعداداتها', do: () => go('/pet') },
     { k: 'eye', l: 'خبّيها', do: hide },
   ];

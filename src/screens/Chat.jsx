@@ -302,9 +302,8 @@ export default function Chat() {
     <div className="chat">
       {peer
         ? <Header title={nameOf(peer)} onBack={() => go('/dms')} sub={<span className="row" style={{ gap: 4, justifyContent: 'flex-start' }}><Icon n="lock" size={12} />محادثة خاصة، ما يشوفها غيركم</span>} />
-        : <Header title="دردشة السكن" icon="chat" sub={`${house.name} · ${activeCount} أعضاء`}
+        : <Header title="جروب السكن" onBack={() => go('/dms')} sub={`${house.name} · ${activeCount} أعضاء`}
         right={push === 'default' ? <button className="btn l sm" onClick={turnOnPush}><Icon n="bell" />فعّل الإشعارات</button> : push === 'granted' ? <span className="pill pg"><Icon n="bell" />الإشعارات مفعّلة</span> : null} />}
-      {!peer && <ChatTabs dmUnread={dmUnread} />}
       {push === 'need-install' && <div className="banner info" style={{ margin: '8px 12px 0' }}><Icon n="bell" />عشان توصلك الإشعارات على الآيفون: ثبّت التطبيق على الشاشة الرئيسية من Safari وافتحه من الأيقونة.</div>}
       {push === 'denied' && <div className="banner pa" style={{ margin: '8px 12px 0' }}><Icon n="bell" />الإشعارات مقفولة. فعّلها من إعدادات الجوال ← الإشعارات ← سكني.</div>}
       {pins.length > 0 && (() => { const k = pinIdx % pins.length, p = pins[k]; return (
@@ -489,14 +488,5 @@ function MsgMenu({ m, rect, html, mine, canEdit, isAdmin, myReact, onReact, onCl
         </div>
       </div>
     </div>
-  );
-}
-
-export function ChatTabs({ dmUnread = 0, unread = 0, dms = false }) {
-  return (
-    <div className="chat-tabs"><div className="seg">
-      <button className={dms ? '' : 'on'} onClick={() => go('/chat')}><Icon n="users" size={16} />الجروب{dms && unread > 0 && <span className="tab-badge">{unread}</span>}</button>
-      <button className={dms ? 'on' : ''} onClick={() => go('/dms')}><Icon n="lock" size={16} />خاص{!dms && dmUnread > 0 && <span className="tab-badge">{dmUnread}</span>}</button>
-    </div></div>
   );
 }
