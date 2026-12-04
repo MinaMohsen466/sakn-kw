@@ -106,10 +106,47 @@ export default function Chat() {
     return () => { supabase.removeChannel(ch); window.removeEventListener('app:refresh', load); };
   }, [house.id, peer]);
 
+  // Scrolling like WhatsApp: open on the latest message and stay pinned to the bottom while
+  // images/voice notes load; if you scrolled up to read, new messages don't yank you down,
+  // they show as a count on the arrow button instead.
+  const listRef = useRef(null);
+  const atBottom = useRef(true); // was the view at the bottom before the last change?
+  const settleUntil = useRef(0); // keep forcing the bottom while the first screen loads
+  const seen = useRef(null); // created_at of the newest message already handled
+  const [away, setAway] = useState(false); // scrolled up far enough to show the arrow
+  const [fresh, setFresh] = useState(0); // messages that arrived while scrolled up
+  const gap = () => document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+  const toBottom = (smooth) => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
+  useEffect(() => {
+    const onScroll = () => {
+      const g = gap();
+      atBottom.current = g < 80;
+      setAway(g > 240);
+      if (atBottom.current) setFresh(0);
+    };
+    // touching or wheeling means the reader took over, so stop forcing the bottom
+    const takeOver = () => { settleUntil.current = 0; };
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('touchstart', takeOver, { passive: true });
+    addEventListener('wheel', takeOver, { passive: true });
+    // content grew (image or voice note loaded, reaction added): stay at the bottom if we were there
+    const ro = new ResizeObserver(() => { if (atBottom.current || Date.now() < settleUntil.current) toBottom(false); });
+    if (listRef.current) ro.observe(listRef.current);
+    return () => { removeEventListener('scroll', onScroll); removeEventListener('touchstart', takeOver); removeEventListener('wheel', takeOver); ro.disconnect(); };
+  }, []);
   useEffect(() => {
     if (!msgs) return;
-    if (msgs.length) setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 60);
-    else window.scrollTo(0, 0);
+    const last = msgs[msgs.length - 1];
+    if (seen.current === null) { // first load: jump straight to the latest message
+      settleUntil.current = Date.now() + 2500;
+      atBottom.current = true;
+      if (msgs.length) { toBottom(false); requestAnimationFrame(() => toBottom(false)); } else window.scrollTo(0, 0);
+    } else if (last && last.created_at > seen.current) { // something new arrived (not an edit or delete)
+      const added = msgs.filter((m) => m.created_at > seen.current);
+      if (last.user_id === me.user_id || atBottom.current) requestAnimationFrame(() => toBottom(last.user_id !== me.user_id));
+      else setFresh((n) => n + added.filter((m) => m.user_id !== me.user_id).length);
+    }
+    if (!last || seen.current === null || last.created_at > seen.current) seen.current = last ? last.created_at : '';
     markChatRead(peer);
     const need = msgs.filter((m) => (m.kind === 'image' || isAudio(m)) && m.file_path && !urls[m.file_path]);
     if (need.length) Promise.all(need.map((m) => signedUrl(m.file_path).then((u) => [m.file_path, u]).catch(() => null)))
@@ -282,7 +319,7 @@ export default function Chat() {
           </button>
           {isAdmin && <button className="pin-x" onClick={() => togglePin(p)} aria-label="إلغاء التثبيت"><Icon n="x" /></button>}
         </div>); })()}
-      <div className="chat-list">
+      <div className="chat-list" ref={listRef}>
         {msgs === null && <div className="empty">...</div>}
         {msgs?.length === 0 && <div className="card empty chat-empty"><Icon n="chat" /><div>{peer ? `ابدأ محادثة خاصة مع ${nameOf(peer)}. ما يشوفها غيركم.` : 'ابدأ الكلام مع الشباب: رسالة، صورة، مستند، أو تصويت.'}</div></div>}
         {msgs?.map((m, i) => {
@@ -323,6 +360,12 @@ export default function Chat() {
         <div ref={endRef} />
       </div>
 
+      {(away || fresh > 0) && msgs?.length > 0 && (
+        <button className="chat-down" onClick={() => { setFresh(0); toBottom(true); }} aria-label={fresh ? `${fresh} رسائل جديدة، انزل لآخر رسالة` : 'انزل لآخر رسالة'}>
+          {fresh > 0 && <span className="chat-down-n">{fresh > 99 ? '99+' : fresh}</span>}
+          <Icon n="chevD" />
+        </button>
+      )}
       {sheet && <MsgMenu {...sheet} mine={sheet.m.user_id === me.user_id} canEdit={canEditMsg(sheet.m)} isAdmin={isAdmin} myReact={reacts.find((r) => r.message_id === sheet.m.id && r.user_id === me.user_id)?.emoji}
         onReact={(e) => { react(sheet.m, e); setSheet(null); }} onClose={() => setSheet(null)}
         onReply={() => { startReply(sheet.m); setSheet(null); }}
