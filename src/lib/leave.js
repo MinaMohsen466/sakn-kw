@@ -1,5 +1,6 @@
 import { directTransfers, houseState } from './balances';
-import { isoDate, monthStart, splitFils, toFils } from './money';
+import { isoDate, monthStart, toFils } from './money';
+import { exemptIn, rentShares } from './away';
 
 // The final statement for a member who is leaving the house.
 // - balance: their expenses/settlements balance in fils (+ the house owes them, - they owe)
@@ -7,7 +8,7 @@ import { isoDate, monthStart, splitFils, toFils } from './money';
 // - pendingSettle: transfers involving them still waiting for the receiver to confirm
 // - rent: every month since they joined (or since the house started recording rent) that
 //   has no confirmed rent payment from them, with their share for that month
-export function leaveStatement({ uid, house, members, active, data, rentPays, rentFor, now = new Date() }) {
+export function leaveStatement({ uid, house, members, active, data, rentPays, rentFor, rentExempt = [], now = new Date() }) {
   const st = houseState(members, data);
   const balance = st.balances[uid] || 0;
   const transfers = house.settle_mode === 'pool' ? [] : directTransfers(st.expenses, st.splits, st.settlements).filter((t) => t.from === uid || t.to === uid);
@@ -21,14 +22,14 @@ export function leaveStatement({ uid, house, members, active, data, rentPays, re
   const recStart = firstRec ? monthStart(new Date(firstRec + 'T00:00:00')) : cur;
   let d = joined > recStart ? joined : recStart;
   if (d > cur) d = cur;
-  const weights = active.map((x) => Number(x.rent_weight) || 0);
   const idx = active.findIndex((x) => x.user_id === uid);
   const rent = [];
   for (; d <= cur; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
     const month = isoDate(d);
     const p = rentPays.find((x) => x.user_id === uid && x.month === month && x.status !== 'rejected');
     if (p?.status === 'confirmed') continue;
-    const share = idx < 0 ? 0 : splitFils(toFils(rentFor(d)), weights)[idx] || 0;
+    if (exemptIn(rentExempt, month).has(uid)) continue; // exempted from this month's rent
+    const share = idx < 0 ? 0 : rentShares(toFils(rentFor(d)), active, month, rentExempt)[idx] || 0;
     if (!share && !p) continue;
     rent.push({ month: d, share, status: p ? p.status : 'unpaid' });
   }

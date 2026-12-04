@@ -8,6 +8,7 @@ import { useHouse, go } from '../App';
 import { houseState } from '../lib/balances';
 import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
 import { Avatar, CatIcon, catOf, Crystal, Icon } from '../lib/ui';
+import { rentShares } from '../lib/away';
 
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'صباح الخير' : 'مساء الخير'; }
 
@@ -29,7 +30,7 @@ function InstallTip() {
 }
 
 export default function Dashboard() {
-  const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor, can } = useHouse();
+  const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor, rentExempt, can } = useHouse();
   const [m, setM] = useState(monthStart());
   const [day, setDay] = useState(false);
   const [shop, setShop] = useState(null); // names of items still missing at home
@@ -48,7 +49,7 @@ export default function Dashboard() {
   // my real share this month: what I was included in, plus my part of the rent
   const monthIds = new Set(monthEx.map((e) => e.id));
   const myShareF = data.splits.filter((s) => s.user_id === me.user_id && monthIds.has(s.expense_id)).reduce((a, s) => a + toFils(s.share), 0)
-    + (active.some((x) => x.user_id === me.user_id) && active.length ? rentF / active.length : 0);
+    + (rentShares(rentF, active, isoDate(m), rentExempt)[active.findIndex((x) => x.user_id === me.user_id)] || 0);
   const cats = {}; monthEx.forEach((e) => { cats[e.category] = (cats[e.category] || 0) + toFils(e.amount); });
   if (rentF) cats.__rent = rentF;
   const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
@@ -94,6 +95,10 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {me.away_since && <a className="card row admin-entry" href="#/account">
+          <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="plane" /></span><div><div className="t">أنت مسجّل مسافر</div><div className="s">من {shortDate(me.away_since + 'T00:00')} · رجعت؟ اضغط هنا</div></div></div>
+          <Icon n="chevL" />
+        </a>}
         <div className="card qa" style={{ padding: '14px 8px' }}>
           {can('add_expense') ? <a href="#/add" className="hl"><i><Icon n="plus" /></i>مصروف</a> : <a href="#/account"><i><Icon n="user" /></i>حسابي</a>}
           <a href="#/rent"><i><Icon n="key" /></i>الإيجار</a>

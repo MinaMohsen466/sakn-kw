@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { emailToPhone, normalizePhone, prettyPhone } from '../lib/phone';
 import { Avatar, Header, Icon, PERMS, permOf } from '../lib/ui';
 import LeaveSheet from './Leave';
+import { AwayCard } from '../lib/awaycard';
 
 // The signed-in user's own account: name, login phone, email, password, sign out.
 export default function Account() {
@@ -86,6 +87,8 @@ export default function Account() {
             <Icon n="chevL" />
           </a>
         )}
+
+        <AwayCard m={me} self onSaved={reload} />
 
         <div className="sec">بياناتي</div>
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

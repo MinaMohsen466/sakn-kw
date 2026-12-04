@@ -8,6 +8,8 @@ import { fmt, shortDate, toFils } from '../lib/money';
 import { Avatar, defaultPerms, Header, Icon, PermsEditor, PERMS, permOf, Sheet, waLink, WaButton } from '../lib/ui';
 import { normalizePhone, prettyPhone } from '../lib/phone';
 import LeaveSheet from './Leave';
+import { AwayCard } from '../lib/awaycard';
+import { isAway } from '../lib/away';
 
 const ERRS = {
   has_account: 'هذا الرقم عنده حساب في التطبيق من قبل. أرسل له رابط الدعوة عشان ينضم بنفسه، وبعدها توافق عليه من هنا.',
@@ -110,7 +112,7 @@ export default function Members() {
             <button className="li" key={m.user_id} style={{ width: '100%', textAlign: 'right' }} onClick={() => m.user_id === me.user_id ? (location.hash = '/account') : isAdmin && (m.user_id !== house.created_by || isOwner) && setEdit({ ...m, rent_weight: String(m.rent_weight) })}>
               <Avatar m={m} />
               <div className="grow">
-                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.user_id === house.created_by ? <span className="pill pl">أدمن</span> : m.role === 'admin' && <span className="pill pl">مدير</span>}{m.verified_at === null && <span className="pill pa">بانتظار التفعيل</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}{isAdmin && m.role !== 'admin' && PERMS.filter((p) => !p.def && permOf(m, p.k)).map((p) => <span key={p.k} className="pill pn">{p.label}</span>)}{isAdmin && m.role !== 'admin' && !permOf(m, 'add_expense') && <span className="pill pr">بدون مصاريف</span>}</div>
+                <div className="row" style={{ justifyContent: 'flex-start', gap: 4, flexWrap: 'wrap' }}>{m.user_id === me.user_id && <span className="pill pn">أنت</span>}{m.user_id === house.created_by ? <span className="pill pl">أدمن</span> : m.role === 'admin' && <span className="pill pl">مدير</span>}{m.away_since && <span className="pill pa">{isAway(m) ? 'مسافر' : 'بيسافر'}</span>}{m.verified_at === null && <span className="pill pa">بانتظار التفعيل</span>}{funds.some((f) => f.custodian === m.user_id) && <span className="pill pa">أمين الصندوق</span>}{isAdmin && m.role !== 'admin' && PERMS.filter((p) => !p.def && permOf(m, p.k)).map((p) => <span key={p.k} className="pill pn">{p.label}</span>)}{isAdmin && m.role !== 'admin' && !permOf(m, 'add_expense') && <span className="pill pr">بدون مصاريف</span>}</div>
                 <div className="s">{[house.rent_collector === m.user_id && 'محصّل الإيجار', m.room && `غرفة ${m.room}`].filter(Boolean).join(' · ') || ' '}</div>
                 <div className="s" dir="ltr" style={{ textAlign: 'right' }}>{prettyPhone(m.phone)}</div>
               </div>
@@ -227,6 +229,7 @@ function EditMember({ m, me, house, isAdmin, onLeave, onCreds, onClose, onDone }
         <input className="inp" type="password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="كلمة سر جديدة" />
         <button className="btn sm o" style={{ width: '100%' }} onClick={changePw}>تغيير</button>
       </div>}
+      {isAdmin && !self && <AwayCard m={m} onSaved={onDone} />}
       {isAdmin && !self && <button className="btn o" onClick={resetPw}><Icon n="key" />إعادة تعيين كلمة السر</button>}
       {isAdmin && !self && <button className="btn o" style={{ color: 'var(--red)' }} onClick={onLeave}><Icon n="door" />خروج من السكن (كشف حساب نهائي)</button>}
     </Sheet>

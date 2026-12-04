@@ -62,6 +62,7 @@ export default function App() {
   const [members, setMembers] = useState([]);
   const [data, setData] = useState({ expenses: [], splits: [], settlements: [] });
   const [rentChanges, setRentChanges] = useState([]);
+  const [rentExempt, setRentExempt] = useState([]);
   const [unread, setUnread] = useState(0);
   const [waiting, setWaiting] = useState(false); // joined by link, waiting for the admin
   const readKey = 'chatRead:' + houseId;
@@ -97,7 +98,7 @@ export default function App() {
 
   const reload = useCallback(async () => {
     if (!houseId) return;
-    const [h, m, e, s, rc, sp, pp] = await Promise.all([
+    const [h, m, e, s, rc, sp, pp, rx] = await Promise.all([
       supabase.from('houses').select('*').eq('id', houseId).single(),
       supabase.from('members').select('*').eq('house_id', houseId).order('joined_at'),
       supabase.from('expenses').select('*, expense_splits(user_id, share)').eq('house_id', houseId).order('spent_on', { ascending: false }).order('created_at', { ascending: false }),
@@ -105,7 +106,9 @@ export default function App() {
       supabase.from('rent_changes').select('*').eq('house_id', houseId).order('from_month'),
       supabase.from('settle_periods').select('*').eq('house_id', houseId).order('end_at', { ascending: false }),
       supabase.from('period_payments').select('*').eq('house_id', houseId).order('created_at', { ascending: false }),
+      supabase.from('rent_exemptions').select('*').eq('house_id', houseId),
     ]);
+    setRentExempt(rx.data || []);
     setRentChanges((rc.data || []).slice().sort((a, b) => a.from_month.localeCompare(b.from_month)));
     if (h.error) { localStorage.removeItem('house'); setHouseId(null); return; }
     setHouse(h.data); setMembers(m.data || []);
@@ -143,7 +146,7 @@ export default function App() {
 
   const me = members.find((m) => m.user_id === session.user.id) || { user_id: session.user.id, display_name: 'أنا' };
   if (me.verified_at === null) return <Activate me={me} house={house} onDone={reload} />;
-  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', isOwner: house.created_by === me.user_id, canClose: house.created_by === me.user_id || (me.role === 'admin' && house.close_by !== 'owner'), data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, dmUnread, markChatRead };
+  const ctx = { session, house, members, active: members.filter((m) => m.active), me, isAdmin: me.role === 'admin', isOwner: house.created_by === me.user_id, canClose: house.created_by === me.user_id || (me.role === 'admin' && house.close_by !== 'owner'), data, reload, houses, setHouseId, nameOf: (id) => members.find((m) => m.user_id === id)?.display_name || '—', memberOf: (id) => members.find((m) => m.user_id === id), phoneOf: (id) => members.find((m) => m.user_id === id)?.phone || '', rentChanges, rentExempt, rentFor: (d) => rentFor(rentChanges, house, d), can: (k) => permOf(me, k), unread, dmUnread, markChatRead };
 
   let Screen = Dashboard, nav = true;
   const refreshAll = async () => { await Promise.all([reload(), countDm()]); };
