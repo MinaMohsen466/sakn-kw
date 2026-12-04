@@ -41,6 +41,13 @@ const db = {
   ], pets: JSON.parse(localStorage.getItem('mockPets') || '[]'), pet_events: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 if (localStorage.getItem('noChat')) db.chat_messages = [];
+// long chat with photos that load late, to test opening on the latest message
+if (localStorage.getItem('longChat')) for (let i = 0; i < 40; i++) db.chat_messages.push(i % 9 === 4
+  ? { id: 'l' + i, house_id: H, user_id: [U1, U2, U3][i % 3], kind: 'image', file_path: 'h/chat/p' + i + '.jpg', created_at: new Date(Date.now() - (300 - i * 7) * 1e3).toISOString() }
+  : { id: 'l' + i, house_id: H, user_id: [U1, U2, U3][i % 3], kind: 'text', body: 'رسالة رقم ' + (i + 1) + (i % 4 ? '' : ' وفيها كلام أطول شوي عشان تاخذ سطرين في الشاشة'), created_at: new Date(Date.now() - (300 - i * 7) * 1e3).toISOString() });
+// realtime: tests call window.__emit('chat_messages', 'INSERT', row) to fake an incoming message
+const subs = [];
+window.__emit = (table, event, row) => { if (event === 'INSERT') db[table].push(row); subs.filter((x) => x.f.table === table && (x.f.event === '*' || x.f.event === event)).forEach((x) => x.cb({ new: row, old: row })); };
 if (localStorage.getItem('mockAway')) db.members.find((m) => m.user_id === U3).away_since = localStorage.getItem('mockAway');
 window.__db = db;
 let n = 0; const id = () => 'id' + (++n);
@@ -53,9 +60,9 @@ function q(table) {
     neq(k, v) { filters.push((r) => r[k] !== v); return api; },
     gt(k, v) { filters.push((r) => r[k] > v); return api; },
     gte(k, v) { filters.push((r) => r[k] >= v); return api; },
-    limit() { return api; },
+    limit(k) { api._limit = k; return api; },
     in(k, vs) { filters.push((r) => vs.includes(r[k])); return api; },
-    order() { return api; },
+    order(k, o) { api._order = [k, o?.ascending !== false]; return api; },
     single() { single = true; return api; },
     insert(p) { op = 'insert'; payload = p; return api; },
     upsert(p, o) { const keys = (o?.onConflict || 'id').split(','); const arr = Array.isArray(p) ? p : [p]; db[table] = db[table].filter((r) => !arr.some((x) => keys.every((k) => r[k] === x[k]))); op = 'insert'; payload = p; return api; },
@@ -82,6 +89,8 @@ function q(table) {
       if (table === 'members' && sel.includes('houses')) x.houses = db.houses.find((h) => h.id === r.house_id);
       return x;
     });
+    if (api._order) { const [k, asc] = api._order; out.sort((a, b) => String(a[k] ?? '').localeCompare(String(b[k] ?? '')) * (asc ? 1 : -1)); }
+    if (api._limit) out = out.slice(0, api._limit);
     if (api._head) return { count: out.length, data: null, error: null };
     return { data: single ? out[0] : out, error: single && !out[0] ? { message: 'not found' } : null };
   }
@@ -120,12 +129,12 @@ export const supabase = {
       const id = 'p' + Date.now(); db.settle_periods.unshift({ id, house_id: a.p_house, start_at: last, end_at: cut, balances: b, status: 'open', created_by: session.user.id }); return { data: id, error: null };
     }
     if (fn === 'close_settle_period') { const p = db.settle_periods.find((x) => x.id === a.p_id); p.status = 'closed'; p.closed_at = new Date().toISOString(); p.closed_by = session.user.id; return { data: null, error: null }; } if (fn === 'add_expense') { const id = 'e' + Date.now(); db.expenses.unshift({ id, house_id: a.p_house, amount: a.p_amount, category: a.p_category, title: a.p_title, paid_by: a.p_paid_by, spent_on: a.p_spent_on, receipt_path: a.p_receipt, created_by: session.user.id, created_at: new Date().toISOString() }); a.p_splits.forEach((x) => db.expense_splits.push({ expense_id: id, ...x })); return { data: id, error: null }; } if (fn === 'leave_house') { const h = db.houses.find((x) => x.id === a.p_house); if (h.created_by === a.p_user) return { data: null, error: { message: 'owner' } }; if (h.rent_collector === a.p_user) return { data: null, error: { message: 'rent_collector' } }; const m = db.members.find((x) => x.user_id === a.p_user); Object.assign(m, { active: false, role: 'member', left_at: new Date().toISOString(), final_balance: a.p_final, rent_due: a.p_rent_due }); return { data: null, error: null }; } if (fn === 'verify_me') { const m = db.members.find((x) => x.user_id === session.user.id); if (m) m.verified_at = new Date().toISOString(); return { data: null, error: null }; } return { data: H, error: null }; },
-  channel: () => { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel: () => {},
+  channel: () => { const mine = []; const c = { on: (_t, f, cb) => { const x = { f, cb }; mine.push(x); subs.push(x); return c; }, subscribe: () => c, mine }; return c; }, removeChannel: (c) => { (c?.mine || []).forEach((x) => subs.splice(subs.indexOf(x), 1)); },
   functions: { invoke: async (_n, { body }) => { if (_n === 'push-notify') return { data: { sent: 0 }, error: null }; if (body.action === 'add') db.members.push({ house_id: H, user_id: 'u' + (++n), display_name: body.display_name, phone: body.phone, role: 'member', rent_weight: 1, active: true, joined_at: '9', verified_at: null }); return { data: { temp_password: '482913' }, error: null }; } },
   auth: {
     getSession: async () => ({ data: { session: localStorage.getItem('loggedout') ? null : session } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     signOut: async () => {}, refreshSession: async () => ({}), updateUser: async () => ({ error: null }), signInWithPassword: async () => ({ data: {}, error: null }), signUp: async () => ({ data: {}, error: null }),
   },
-  storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'about:blank' } }) }) },
+  storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }), createSignedUrl: async (path) => { if (!/\.jpg$/.test(path || '') || !localStorage.getItem('longChat')) return { data: { signedUrl: 'about:blank' } }; await new Promise((r) => setTimeout(r, 700)); return { data: { signedUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="320"><rect width="300" height="320" fill="#9cc9b0"/><text x="150" y="170" font-size="28" text-anchor="middle" fill="#fff">' + path.split('/').pop() + '</text></svg>') } }; } }) },
 };
