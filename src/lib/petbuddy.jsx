@@ -389,14 +389,14 @@ export function PetBuddy({ pets }) {
   const comeDown = () => {
     if (!perchAt) return;
     const W = Math.min(window.innerWidth, 480), off = (window.innerWidth - W) / 2;
-    const sab = parseFloat(getComputedStyle(document.querySelector('.nav') || document.body).paddingBottom) || 0;
+    const navTop = document.querySelector('.nav')?.getBoundingClientRect().top ?? window.innerHeight - 66;
     const s0 = PW / LW;
     const fx = Math.max(8, Math.min(W - LW - 8, Math.round(perchAt.left + PW / 2 - off - LW / 2)));
     const x0 = off + fx + LW / 2;
     localStorage.removeItem(perchKey);
     setCpose('loaf'); setCfx(''); setLifted(false);
     const wear = pet.wear || [];
-    setClimb({ ghutra: wear.includes('ghutra'), dish: wear.includes('dishdasha'), x0, ledge: perchAt.top, y2: window.innerHeight - 56 - sab, s0, LW, h: LW * 240 / 200, done: () => {
+    setClimb({ ghutra: wear.includes('ghutra'), dish: wear.includes('dishdasha'), x0, ledge: perchAt.top, y2: navTop + 10, s0, LW, h: LW * 240 / 200, done: () => {
       setX(fx);
       landRef.current = true; setLanded(true);
       spotRef.current = 'peek'; setSpot('peek'); setLeaving(false);

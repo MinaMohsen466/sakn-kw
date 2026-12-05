@@ -48,8 +48,8 @@ export default function Dashboard() {
   const myBal = balances[me.user_id] || 0;
   // my real share this month: what I was included in, plus my part of the rent
   const monthIds = new Set(monthEx.map((e) => e.id));
-  const myShareF = data.splits.filter((s) => s.user_id === me.user_id && monthIds.has(s.expense_id)).reduce((a, s) => a + toFils(s.share), 0)
-    + (rentShares(rentF, active, isoDate(m), rentExempt)[active.findIndex((x) => x.user_id === me.user_id)] || 0);
+  const myRentF = rentShares(rentF, active, isoDate(m), rentExempt)[active.findIndex((x) => x.user_id === me.user_id)] || 0;
+  const myShareF = data.splits.filter((s) => s.user_id === me.user_id && monthIds.has(s.expense_id)).reduce((a, s) => a + toFils(s.share), 0) + myRentF;
   const cats = {}; monthEx.forEach((e) => { cats[e.category] = (cats[e.category] || 0) + toFils(e.amount); });
   if (rentF) cats.__rent = rentF;
   const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
@@ -86,7 +86,7 @@ export default function Dashboard() {
             <a className="pill pd" href={`#/summary?m=${isoDate(m)}`} style={{ textDecoration: 'none', padding: '6px 10px' }}><Icon n="chart" />ملخص الشهر</a>
           </div>
           <div className="big" style={{ marginTop: 6 }}>{fmt(totalFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
-          <div className="s" style={{ marginTop: 2 }}>{rentF > 0 ? 'مع الإيجار · ' : ''}حصتك <b style={{ color: '#fff' }}>{fmt(myShareF / 1000)}</b> · {active.length} أعضاء</div>
+          <div className="s" style={{ marginTop: 2 }}>{rentF > 0 ? 'مع الإيجار · ' : ''}{active.length} أعضاء</div>
           <div className="row" style={{ marginTop: 16, gap: 10 }}>
             <button className="btn l sm" style={{ flex: 1, ...(myBal < 0 ? { background: '#FCE5E6', color: 'var(--red)', boxShadow: 'none' } : {}) }} onClick={() => go('/settle')}>
               {myBal === 0 ? 'حسابك مصفّى ✓' : <>{myBal > 0 ? 'لك' : 'عليك'} <span dir="ltr">{fmt(Math.abs(myBal) / 1000, { cur: false })}</span></>}
@@ -99,12 +99,23 @@ export default function Dashboard() {
           <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="plane" /></span><div><div className="t">أنت مسجّل مسافر</div><div className="s">من {shortDate(me.away_since + 'T00:00')} · رجعت؟ اضغط هنا</div></div></div>
           <Icon n="chevL" />
         </a>}
-        <div className="card qa" style={{ padding: '14px 8px' }}>
-          {can('add_expense') ? <a href="#/add" className="hl"><i><Icon n="plus" /></i>مصروف</a> : <a href="#/account"><i><Icon n="user" /></i>حسابي</a>}
-          <a href="#/rent"><i><Icon n="key" /></i>الإيجار</a>
-          <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
-          {house.show_chores ? <a href="#/chores"><i><Icon n="broom" /></i>المهام</a> : <a href="#/docs"><i><Icon n="archive" /></i>أوراق السكن</a>}
+        <div className="qp-grid">
+          {can('add_expense') ? <a href="#/add" className="qp hl"><Icon n="plus" />مصروف</a> : <a href="#/account" className="qp"><Icon n="user" />حسابي</a>}
+          <a href="#/rent" className="qp"><Icon n="key" />الإيجار</a>
+          <a href="#/fund" className="qp"><Icon n="wallet" />الصندوق</a>
+          {house.show_chores ? <a href="#/chores" className="qp"><Icon n="broom" />المهام</a> : <a href="#/docs" className="qp"><Icon n="archive" />أوراق السكن</a>}
         </div>
+
+        <a className="card sumcard" href={`#/summary?m=${isoDate(m)}`}>
+          <div className="row">
+            <div><div className="s">ملخصك</div><div className="t">{monthLabel(m)}</div></div>
+            <span className="go"><Icon n="chevL" /></span>
+          </div>
+          <div className="split">
+            <div><div className="s">دفعت</div><div className="v pos" dir="ltr">+{fmt((paidMonth[me.user_id] || 0) / 1000, { cur: false })}</div><div className="xs">من المصاريف</div></div>
+            <div><div className="s">حصتك</div><div className="v" dir="ltr">−{fmt(myShareF / 1000, { cur: false })}</div><div className="xs">{myRentF > 0 ? `منها إيجار ${fmt(myRentF / 1000, { cur: false })}` : 'من المصاريف'}</div></div>
+          </div>
+        </a>
 
         <VisitCard pets={pets} reload={reloadPets} />
 
@@ -119,8 +130,8 @@ export default function Dashboard() {
 
         <InstallTip />
 
-        <div className="sec">أرصدة الأعضاء<a href="#/settle">التسويات</a></div>
-        <div className="card" style={{ padding: '6px 16px' }}>
+        <div className="card listcard">
+          <div className="lc-h">أرصدة الأعضاء<a href="#/settle">التسويات</a></div>
           {sorted.map((mm) => {
             const b = balances[mm.user_id] || 0;
             return (
@@ -150,8 +161,8 @@ export default function Dashboard() {
         </>}
 
         {monthEx.length > 0 && <>
-          <div className="sec">آخر المصاريف<a href="#/expenses">عرض الكل</a></div>
-          <div className="card" style={{ padding: '6px 16px' }}>
+          <div className="card listcard">
+            <div className="lc-h">آخر المصاريف<a href="#/expenses">عرض الكل</a></div>
             {monthEx.slice(0, 5).map((e) => (
               <div className="li" key={e.id}>
                 <div className="ico"><CatIcon id={e.category} /></div>
