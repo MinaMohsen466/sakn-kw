@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { DayChip } from '../lib/hourglass';
 import { DaySheet } from '../lib/daysheet';
@@ -7,7 +7,7 @@ import { usePets } from '../lib/pets';
 import { useHouse, go } from '../App';
 import { houseState } from '../lib/balances';
 import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
-import { Avatar, CatIcon, catOf, Crystal, Icon } from '../lib/ui';
+import { Avatar, CatIcon, catOf, colorFor, Crystal, firstName, Icon } from '../lib/ui';
 import { rentShares } from '../lib/away';
 
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'صباح الخير' : 'مساء الخير'; }
@@ -29,6 +29,29 @@ function InstallTip() {
   );
 }
 
+// Dark card with a cut-out corner that holds a lime pill (like a card tab). The cut is an SVG mask sized to the card.
+function NotchCard({ tab, children }) {
+  const box = useRef(null), pill = useRef(null);
+  const [mask, setMask] = useState('');
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const draw = () => {
+      const W = el.offsetWidth, H = el.offsetHeight, nw = (pill.current?.offsetWidth || 130) + 10, nh = 46, R = 28, r = 20;
+      const d = `M${nw + r},0 H${W - R} A${R},${R} 0 0 1 ${W},${R} V${H - R} A${R},${R} 0 0 1 ${W - R},${H} H${R} A${R},${R} 0 0 1 0,${H - R} V${nh + R} A${R},${R} 0 0 1 ${R},${nh} H${nw - r} A${r},${r} 0 0 0 ${nw},${nh - r} V${r} A${r},${r} 0 0 1 ${nw + r},0 Z`;
+      setMask(`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'><path d='${d}'/></svg>`)}")`);
+    };
+    draw();
+    const ro = new ResizeObserver(draw); ro.observe(el); if (pill.current) ro.observe(pill.current);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="ncard" ref={box}>
+      <div className="ncard-sh"><div className="hero ncard-body" style={mask ? { WebkitMaskImage: mask, maskImage: mask } : undefined}>{children}</div></div>
+      <div className="ncard-tab" ref={pill}>{tab}</div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { house, active, members, me, data, houses, setHouseId, nameOf, rentFor, rentExempt, can } = useHouse();
   const [m, setM] = useState(monthStart());
@@ -44,15 +67,11 @@ export default function Dashboard() {
   const rentF = toFils(rentFor(m));
   const totalFils = monthEx.reduce((a, e) => a + toFils(e.amount), 0) + rentF;
   const { balances } = useMemo(() => houseState(members, data), [members, data]);
-  const paidMonth = {}; monthEx.forEach((e) => { paidMonth[e.paid_by] = (paidMonth[e.paid_by] || 0) + toFils(e.amount); });
   const myBal = balances[me.user_id] || 0;
   // my real share this month: what I was included in, plus my part of the rent
   const monthIds = new Set(monthEx.map((e) => e.id));
   const myRentF = rentShares(rentF, active, isoDate(m), rentExempt)[active.findIndex((x) => x.user_id === me.user_id)] || 0;
   const myShareF = data.splits.filter((s) => s.user_id === me.user_id && monthIds.has(s.expense_id)).reduce((a, s) => a + toFils(s.share), 0) + myRentF;
-  const cats = {}; monthEx.forEach((e) => { cats[e.category] = (cats[e.category] || 0) + toFils(e.amount); });
-  if (rentF) cats.__rent = rentF;
-  const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
   const sorted = [...active].sort((a, b) => (balances[b.user_id] || 0) - (balances[a.user_id] || 0));
   const shift = (n) => setM(new Date(m.getFullYear(), m.getMonth() + n, 1));
   const isNow = monthStart().getTime() === m.getTime();
@@ -74,48 +93,36 @@ export default function Dashboard() {
       </div>
 
       <div className="content">
-        <div className="hero">
-          <Crystal size={150} style={{ left: -40, bottom: -70, transform: 'rotate(-18deg)', opacity: 0.75 }} />
-          <Crystal kind="gem2" size={70} style={{ left: 80, bottom: -20, transform: 'rotate(15deg)', opacity: 0.7 }} />
-          <div className="row">
-            <div className="row" style={{ gap: 4 }}>
-              <button className="ic" style={{ width: 32, height: 32, borderRadius: 10 }} onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon n="chevR" /></button>
-              <span className="s" style={{ minWidth: 104, textAlign: 'center' }}>مصاريف {monthLabel(m)}</span>
-              <button className="ic" style={{ width: 32, height: 32, borderRadius: 10, opacity: isNow ? 0.35 : 1 }} disabled={isNow} onClick={() => shift(1)} aria-label="الشهر التالي"><Icon n="chevL" /></button>
+        <NotchCard tab={<a className="ntab" href={`#/summary?m=${isoDate(m)}`}><b><Icon n="chart" /></b>ملخص الشهر</a>}>
+          <Crystal kind="gem2" size={90} style={{ right: -30, bottom: -40, transform: 'rotate(15deg)', opacity: 0.35 }} />
+          <a className="nstrip" href="#/stats"><Icon n="chart" />إحصائيات</a>
+          <div className="nin">
+            <div className="row" style={{ gap: 4, justifyContent: 'flex-start' }}>
+              <button className="ic" style={{ width: 30, height: 30, borderRadius: 10 }} onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon n="chevR" /></button>
+              <span className="s" style={{ textAlign: 'center' }}>مصاريف {monthLabel(m)}</span>
+              <button className="ic" style={{ width: 30, height: 30, borderRadius: 10, opacity: isNow ? 0.35 : 1 }} disabled={isNow} onClick={() => shift(1)} aria-label="الشهر التالي"><Icon n="chevL" /></button>
             </div>
-            <a className="pill pd" href={`#/summary?m=${isoDate(m)}`} style={{ textDecoration: 'none', padding: '6px 10px' }}><Icon n="chart" />ملخص الشهر</a>
+            <div className="big" style={{ marginTop: 6, fontSize: 34 }}>{fmt(totalFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
+            <div className="s" style={{ marginTop: 0 }}>{rentF > 0 ? 'مع الإيجار · ' : ''}حصتك <b style={{ color: '#fff' }}>{fmt(myShareF / 1000, { cur: false })}</b> · {active.length} أعضاء</div>
+            <div className="row" style={{ marginTop: 14, gap: 8 }}>
+              <button className="btn l sm" style={{ flex: 1, padding: '0 8px', ...(myBal < 0 ? { background: '#FCE5E6', color: 'var(--red)', boxShadow: 'none' } : {}) }} onClick={() => go('/settle')}>
+                {myBal === 0 ? 'حسابك مصفّى ✓' : <>{myBal > 0 ? 'لك' : 'عليك'} <span dir="ltr">{fmt(Math.abs(myBal) / 1000, { cur: false })}</span></>}
+              </button>
+              <button className="btn gl sm" style={{ flex: 1, padding: '0 8px' }} onClick={() => go('/settle')}>التسويات <Icon n="chevL" /></button>
+            </div>
           </div>
-          <div className="big" style={{ marginTop: 6 }}>{fmt(totalFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
-          <div className="s" style={{ marginTop: 2 }}>{rentF > 0 ? 'مع الإيجار · ' : ''}{active.length} أعضاء</div>
-          <div className="row" style={{ marginTop: 16, gap: 10 }}>
-            <button className="btn l sm" style={{ flex: 1, ...(myBal < 0 ? { background: '#FCE5E6', color: 'var(--red)', boxShadow: 'none' } : {}) }} onClick={() => go('/settle')}>
-              {myBal === 0 ? 'حسابك مصفّى ✓' : <>{myBal > 0 ? 'لك' : 'عليك'} <span dir="ltr">{fmt(Math.abs(myBal) / 1000, { cur: false })}</span></>}
-            </button>
-            <button className="btn gl sm" style={{ flex: 1 }} onClick={() => go('/settle')}>التسويات <Icon n="chevL" /></button>
-          </div>
-        </div>
+        </NotchCard>
 
         {me.away_since && <a className="card row admin-entry" href="#/account">
           <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="plane" /></span><div><div className="t">أنت مسجّل مسافر</div><div className="s">من {shortDate(me.away_since + 'T00:00')} · رجعت؟ اضغط هنا</div></div></div>
           <Icon n="chevL" />
         </a>}
-        <div className="qp-grid">
-          {can('add_expense') ? <a href="#/add" className="qp hl"><Icon n="plus" />مصروف</a> : <a href="#/account" className="qp"><Icon n="user" />حسابي</a>}
-          <a href="#/rent" className="qp"><Icon n="key" />الإيجار</a>
-          <a href="#/fund" className="qp"><Icon n="wallet" />الصندوق</a>
-          {house.show_chores ? <a href="#/chores" className="qp"><Icon n="broom" />المهام</a> : <a href="#/docs" className="qp"><Icon n="archive" />أوراق السكن</a>}
+        <div className="qa">
+          {can('add_expense') ? <a href="#/add" className="hl"><b><Icon n="plus" /></b>مصروف</a> : <a href="#/account"><b><Icon n="user" /></b>حسابي</a>}
+          <a href="#/rent"><b><Icon n="key" /></b>الإيجار</a>
+          <a href="#/fund"><b><Icon n="wallet" /></b>الصندوق</a>
+          {house.show_chores ? <a href="#/chores"><b><Icon n="broom" /></b>المهام</a> : <a href="#/docs"><b><Icon n="archive" /></b>أوراق السكن</a>}
         </div>
-
-        <a className="card sumcard" href={`#/summary?m=${isoDate(m)}`}>
-          <div className="row">
-            <div><div className="s">ملخصك</div><div className="t">{monthLabel(m)}</div></div>
-            <span className="go"><Icon n="chevL" /></span>
-          </div>
-          <div className="split">
-            <div><div className="s">دفعت</div><div className="v pos" dir="ltr">+{fmt((paidMonth[me.user_id] || 0) / 1000, { cur: false })}</div><div className="xs">من المصاريف</div></div>
-            <div><div className="s">حصتك</div><div className="v" dir="ltr">−{fmt(myShareF / 1000, { cur: false })}</div><div className="xs">{myRentF > 0 ? `منها إيجار ${fmt(myRentF / 1000, { cur: false })}` : 'من المصاريف'}</div></div>
-          </div>
-        </a>
 
         <VisitCard pets={pets} reload={reloadPets} />
 
@@ -130,44 +137,30 @@ export default function Dashboard() {
 
         <InstallTip />
 
-        <div className="card listcard">
-          <div className="lc-h">أرصدة الأعضاء<a href="#/settle">التسويات</a></div>
-          {sorted.map((mm) => {
-            const b = balances[mm.user_id] || 0;
-            return (
-              <div className="li" key={mm.user_id}>
-                <Avatar m={mm} />
-                <div className="grow"><div className="s">{mm.user_id === me.user_id ? 'أنت · ' : ''}دفع هذا الشهر {fmt((paidMonth[mm.user_id] || 0) / 1000, { cur: false })}</div></div>
-                <div className={b > 0 ? 'pos' : b < 0 ? 'neg' : 's'} dir="ltr">{fmt(b / 1000, { sign: true, cur: false })}</div>
-              </div>
-            );
-          })}
-          {active.length < 2 && <div className="empty">أضف زملاءك من صفحة <a className="link" href="#/members">السكن</a></div>}
+        <div className="wcard">
+          <div className="lc-h2">تسديد سريع<a href="#/settle">الكل<Icon n="chevL" /></a></div>
+          <div className="qs">
+            {sorted.slice().sort((a, b) => (b.user_id === me.user_id) - (a.user_id === me.user_id)).map((mm) => {
+              const b = balances[mm.user_id] || 0, mine = mm.user_id === me.user_id;
+              return (
+                <a className="qs-m" key={mm.user_id} href="#/settle">
+                  <span className={'qs-c' + (mine ? ' me' : '')} style={{ background: colorFor(mm.user_id) }}>{mine ? 'أنت' : firstName(mm.display_name)}</span>
+                  <span className={'qs-v ' + (b > 0 ? 'pos' : b < 0 ? 'neg' : 's')} dir="ltr">{fmt(b / 1000, { sign: true, cur: false })}</span>
+                </a>
+              );
+            })}
+            <a className="qs-m" href="#/members"><span className="qs-c add"><Icon n="plus" /></span><span className="qs-v s">دعوة</span></a>
+          </div>
         </div>
 
-        {catList.length > 0 && <>
-          <div className="sec">حسب الفئة</div>
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {catList.map(([c, f]) => (
-              <div key={c}>
-                <div className="row" style={{ marginBottom: 5 }}>
-                  <span className="t" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ color: 'var(--g6)' }}><CatIcon id={c} /></span>{c === '__rent' ? 'إيجار' : catOf(c).label}</span>
-                  <span className="t">{fmt(f / 1000, { cur: false })}</span>
-                </div>
-                <div className="bar"><i style={{ width: `${Math.max(3, (f / totalFils) * 100)}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </>}
-
         {monthEx.length > 0 && <>
-          <div className="card listcard">
-            <div className="lc-h">آخر المصاريف<a href="#/expenses">عرض الكل</a></div>
+          <div className="lc-h2" style={{ padding: '0 4px' }}>آخر النشاطات<a href="#/expenses">عرض الكل<Icon n="chevL" /></a></div>
+          <div className="wcard act">
             {monthEx.slice(0, 5).map((e) => (
               <div className="li" key={e.id}>
-                <div className="ico"><CatIcon id={e.category} /></div>
+                <div className="dk"><CatIcon id={e.category} /></div>
                 <div className="grow"><div className="t">{e.title || catOf(e.category).label}</div><div className="s">{nameOf(e.paid_by)} · {shortDate(e.spent_on)}</div></div>
-                <div className="neg" dir="ltr">−{fmt(e.amount, { cur: false })}</div>
+                <div className="amt" dir="ltr">−{fmt(e.amount, { cur: false })}</div>
               </div>
             ))}
           </div>
