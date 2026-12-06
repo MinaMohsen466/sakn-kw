@@ -41,6 +41,16 @@ const db = {
   ], pets: JSON.parse(localStorage.getItem('mockPets') || '[]'), pet_events: [], funds: [], fund_txns: [], rent_payments: [{ id: 'r1', house_id: H, month: new Date().toISOString().slice(0, 8) + '01', user_id: U2, amount: 283.334, status: 'pending', receipt_path: 'x.jpg', submitted_at: new Date().toISOString() }],
 };
 if (localStorage.getItem('noChat')) db.chat_messages = [];
+// past months of expenses, for the stats screen
+if (localStorage.getItem('mockHistory')) {
+  const now = new Date(); db.houses[0].created_at = new Date(now.getFullYear(), now.getMonth() - 7, 1).toISOString();
+  const cats = ['groceries', 'food', 'bills', 'internet', 'cleaning', 'maintenance'], who = [U1, U2, U3];
+  for (let m = 1; m <= 7; m++) for (let k = 0; k < 6; k++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - m, 2 + k * 4), amt = Math.round((8 + ((m * 7 + k * 13) % 30)) * 1000) / 1000, id = `hx${m}_${k}`;
+    db.expenses.push({ id, house_id: H, amount: amt, category: cats[k], title: null, paid_by: who[(m + k) % 3], spent_on: d.toISOString().slice(0, 10), created_by: U1, created_at: d.toISOString() });
+    who.forEach((u) => db.expense_splits.push({ expense_id: id, user_id: u, share: Math.round(amt / 3 * 1000) / 1000 }));
+  }
+}
 // long chat with photos that load late, to test opening on the latest message
 if (localStorage.getItem('longChat')) for (let i = 0; i < 40; i++) db.chat_messages.push(i % 9 === 4
   ? { id: 'l' + i, house_id: H, user_id: [U1, U2, U3][i % 3], kind: 'image', file_path: 'h/chat/p' + i + '.jpg', created_at: new Date(Date.now() - (300 - i * 7) * 1e3).toISOString() }

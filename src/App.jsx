@@ -12,6 +12,7 @@ import Rent from './screens/Rent';
 import Members from './screens/Members';
 import Docs from './screens/Docs';
 import Summary from './screens/Summary';
+import Stats from './screens/Stats';
 import Account from './screens/Account';
 import Chat from './screens/Chat';
 import Activate from './screens/Activate';
@@ -159,6 +160,7 @@ export default function App() {
   else if (route === '/members') Screen = Members;
   else if (route === '/docs') Screen = Docs;
   else if (route.startsWith('/summary')) Screen = Summary;
+  else if (route === '/stats') Screen = Stats;
   else if (route === '/account') Screen = Account;
   else if (route === '/chat' || route.startsWith('/chat/')) Screen = Chat;
   else if (route === '/dms') Screen = Dms;
