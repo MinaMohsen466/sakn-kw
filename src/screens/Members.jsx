@@ -59,11 +59,11 @@ export default function Members() {
     <>
       <Header title="السكن" icon="users" sub={`${house.name} · ${active.length} أعضاء`} right={<div className="row" style={{ gap: 6 }}>{isOwner && <a className="ic icl" href="#/admin" aria-label="لوحة الأدمن"><Icon n="sliders" /></a>}{isAdmin && <button className="ic icl" onClick={() => setAdding(true)} aria-label="إضافة عضو"><Icon n="plus" /></button>}</div>} />
       <div className="content">
-        <div className="card qa" style={{ padding: '14px 8px' }}>
-          <a href="#/fund"><i><Icon n="wallet" /></i>الصندوق</a>
-          <a href="#/settle"><i><Icon n="refresh" /></i>التسويات</a>
-          <a href="#/bills"><i><Icon n="file" /></i>الفواتير</a>
-          <a href="#/docs"><i><Icon n="archive" /></i>الأوراق</a>
+        <div className="pills">
+          <a href="#/fund"><Icon n="wallet" />الصندوق</a>
+          <a href="#/settle"><Icon n="refresh" />التسويات</a>
+          <a href="#/bills"><Icon n="file" />الفواتير</a>
+          <a href="#/docs"><Icon n="archive" />الأوراق</a>
         </div>
         <a className="card row admin-entry" href="#/shopping">
           <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="cart" /></span><div><div className="t">قائمة المشتريات</div><div className="s">اللي ناقص بالبيت، ومين اشتراه</div></div></div>

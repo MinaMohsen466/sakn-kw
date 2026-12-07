@@ -145,13 +145,13 @@ export function PetBuddy({ pets }) {
 
   // scatter / tidy the quick buttons
   useEffect(() => {
-    const items = [...document.querySelectorAll('.content .qa > a, .content .qa > button')];
+    const items = [...document.querySelectorAll('.content :is(.qa,.pills) > a, .content :is(.qa,.pills) > button')];
     const tf = ['translate(-6px,16px) rotate(-22deg)', 'translate(8px,34px) rotate(16deg)', 'translate(-4px,-6px) rotate(-10deg)', 'translate(14px,46px) rotate(74deg)'];
     const one = !mess && tidyStyle.current === 'one';
     items.forEach((e, i) => { e.style.transition = 'transform .6s cubic-bezier(.3,1.4,.5,1)'; e.style.transitionDelay = one ? i * 0.32 + 's' : '0s'; e.style.transform = mess ? tf[i % 4] : ''; });
     if (hideIn) { hideIn.classList.toggle('pet-host', mess); hideIn.style.transition = 'transform .6s'; hideIn.style.transform = mess ? 'rotate(2deg)' : ''; }
   }, [mess, hideIn]);
-  useEffect(() => () => document.querySelectorAll('.content .qa > *').forEach((e) => { e.style.transform = ''; }), []);
+  useEffect(() => () => document.querySelectorAll('.content :is(.qa,.pills) > *').forEach((e) => { e.style.transform = ''; }), []);
 
   // rests on a screen edge, half hidden, and changes spot/mood every so often:
   // side = peeks in from the screen side, nap = lies on the bottom bar, peek = looks over the bottom bar
@@ -296,7 +296,7 @@ export function PetBuddy({ pets }) {
   const DONE = [['لا تشكرني على ذلك، فأنا في خدمتك', 'grin'], ['تم الترتيب يا معلّم', 'happy'], ['المرة الجاية رتّبها بنفسك', 'smirk'], ['نظيف ولامع', 'joy'], ['طلباتك أوامر', 'kiss'], ['خلصت! وين مكافأتي؟', 'love']];
   const pick1 = (a) => a[Math.floor(Math.random() * a.length)];
   const tidyShow = () => {
-    const qa = document.querySelector('.content .qa');
+    const qa = document.querySelector('.content :is(.qa,.pills)');
     const r = qa ? qa.getBoundingClientRect() : { left: 20, width: window.innerWidth - 40, bottom: window.innerHeight * 0.5, top: window.innerHeight * 0.4 };
     const items = qa ? [...qa.querySelectorAll(':scope > a, :scope > button')].map((e) => { const b = e.getBoundingClientRect(); return b.left + b.width / 2; }) : [];
     const style = pick1(['smoke', 'spin', 'one']);
