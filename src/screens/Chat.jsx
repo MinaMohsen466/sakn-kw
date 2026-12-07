@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { Avatar, Header, Icon, Sheet } from '../lib/ui';
 import { ask, notify } from '../lib/dialog';
 import { signedUrl, uploadErrorText } from '../lib/receipts';
-import { enablePush, notifyChat, pushState } from '../lib/push';
+import { notifyChat } from '../lib/push';
 import { LINKS } from '../lib/remind';
 import EmojiPicker, { pushRecent } from '../lib/emoji';
 
@@ -45,7 +45,6 @@ export default function Chat() {
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(null);
   const [picked, setPicked] = useState({}); // name -> user_id chosen from the @ list
-  const [push, setPush] = useState(pushState());
   const taRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [poll, setPoll] = useState(false);
@@ -208,9 +207,6 @@ export default function Chat() {
       return <span key={i} className={'mention' + (isMe ? ' me' : '')}>{part}</span>;
     });
   }
-  async function turnOnPush() {
-    try { setPush(await enablePush()); } catch (e) { notify('ما قدرنا نفعّل الإشعارات: ' + e.message); }
-  }
   async function sendFile(file, asImage) {
     if (!file) return;
     if (file.size > 20 * 1048576) return notify('الملف أكبر من 20 ميجا');
@@ -302,10 +298,7 @@ export default function Chat() {
     <div className="chat">
       {peer
         ? <Header title={nameOf(peer)} onBack={() => go('/dms')} sub={<span className="row" style={{ gap: 4, justifyContent: 'flex-start' }}><Icon n="lock" size={12} />محادثة خاصة، ما يشوفها غيركم</span>} />
-        : <Header title="جروب السكن" onBack={() => go('/dms')} sub={`${house.name} · ${activeCount} أعضاء`}
-        right={push === 'default' ? <button className="btn l sm" onClick={turnOnPush}><Icon n="bell" />فعّل الإشعارات</button> : push === 'granted' ? <span className="pill pg"><Icon n="bell" />الإشعارات مفعّلة</span> : null} />}
-      {push === 'need-install' && <div className="banner info" style={{ margin: '8px 12px 0' }}><Icon n="bell" />عشان توصلك الإشعارات على الآيفون: ثبّت التطبيق على الشاشة الرئيسية من Safari وافتحه من الأيقونة.</div>}
-      {push === 'denied' && <div className="banner pa" style={{ margin: '8px 12px 0' }}><Icon n="bell" />الإشعارات مقفولة. فعّلها من إعدادات الجوال ← الإشعارات ← سكني.</div>}
+        : <Header title="جروب السكن" onBack={() => go('/dms')} sub={`${house.name} · ${activeCount} أعضاء`} />}
       {pins.length > 0 && (() => { const k = pinIdx % pins.length, p = pins[k]; return (
         <div className="pin-bar">
           {pins.length > 1 && <div className="pin-steps">{pins.map((_, n) => <i key={n} className={n === k ? 'on' : ''} />)}</div>}
