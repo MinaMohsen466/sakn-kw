@@ -673,6 +673,27 @@ html,body{overscroll-behavior-y:contain}
 .combo .btn{margin-top:8px;height:52px;font-size:15.5px}
 .combo .btn .lime{color:var(--lime)}
 
+/* settings list (account): rows that open their form when tapped */
+.setlist{background:#fff;border-radius:var(--r1);padding:6px;box-shadow:0 8px 24px rgba(14,59,46,.06)}
+.set-item+.set-item,.setlist>.set-row+.set-row,.setlist>.set-row+.set-item{border-top:1px solid var(--line)}
+.set-item.on{background:rgba(14,59,46,.03);border-radius:var(--r2)}
+.set-item.on+.set-item{border-top-color:transparent}
+.set-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 10px;text-align:right;color:inherit;border-radius:var(--r2)}
+a.set-row{text-decoration:none}
+.set-ic.hl{background:linear-gradient(145deg,#D8FF85,#A8E04A);color:var(--g9)}
+.set-row:active{background:rgba(14,59,46,.05)}
+.set-ic{width:42px;height:42px;border-radius:50%;background:rgba(14,59,46,.06);color:var(--g8);display:grid;place-items:center;flex-shrink:0}
+.set-ic .i{width:20px;height:20px}
+.set-item.on .set-ic{background:linear-gradient(145deg,#145240,#082A20);color:var(--lime)}
+.set-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-chev{color:var(--muted);transition:transform .2s;display:grid}
+.set-chev .i{width:18px;height:18px}
+.set-item.on .set-chev{transform:rotate(180deg)}
+.set-body{display:flex;flex-direction:column;gap:12px;padding:2px 10px 14px;animation:setIn .2s ease-out}
+@keyframes setIn{from{opacity:0;transform:translateY(-4px)}}
+.set-row.danger .t{color:var(--red)}
+.set-row.danger .set-ic{background:var(--redbg);color:var(--red)}
+
 /* white cards + section heads */
 .wcard{background:#fff;border-radius:var(--r1);padding:14px 16px;box-shadow:0 8px 24px rgba(14,59,46,.06)}
 .lc-h2{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:800;color:var(--ink)}
