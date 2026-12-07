@@ -113,8 +113,8 @@ function DocSheet({ d, canDelete, nameOf, onClose, onDeleted }) {
   return (
     <Sheet title={d.title} onClose={onClose}>
       <div className="s">رفعها {nameOf(d.uploaded_by)} · {shortDate(d.created_at)}{d.size_bytes ? ' · ' + kb(d.size_bytes) : ''}</div>
-      {url && isImg(d) && <img src={url} alt={d.title} style={{ width: '100%', borderRadius: 18, background: '#fff' }} />}
-      {url && isPdf(d) && <iframe src={url} title={d.title} style={{ width: '100%', height: 360, border: 0, borderRadius: 18, background: '#fff' }} />}
+      {url && isImg(d) && <img src={url} alt={d.title} style={{ width: '100%', borderRadius: 'var(--r2)', background: '#fff' }} />}
+      {url && isPdf(d) && <iframe src={url} title={d.title} style={{ width: '100%', height: 360, border: 0, borderRadius: 'var(--r2)', background: '#fff' }} />}
       {err && <div className="err">{err}</div>}
       <div className="row" style={{ gap: 10 }}>
         <button className="btn l" style={{ flex: 1 }} disabled={!url} onClick={print}><Icon n="file" />{isImg(d) ? 'طباعة' : 'فتح وطباعة'}</button>
