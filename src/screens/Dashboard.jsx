@@ -5,7 +5,7 @@ import { DaySheet } from '../lib/daysheet';
 import { PetBuddy, VisitCard } from '../lib/petbuddy';
 import { usePets } from '../lib/pets';
 import { useHouse, go } from '../App';
-import { houseState } from '../lib/balances';
+import { directTransfers, houseState } from '../lib/balances';
 import { fmt, isoDate, toFils, monthLabel, monthStart, shortDate } from '../lib/money';
 import { Avatar, CatIcon, catOf, colorFor, Crystal, firstName, Icon } from '../lib/ui';
 import { rentShares } from '../lib/away';
@@ -66,13 +66,19 @@ export default function Dashboard() {
   const monthEx = useMemo(() => data.expenses.filter((e) => { const d = new Date(e.spent_on); return d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth(); }), [data, m]);
   const rentF = toFils(rentFor(m));
   const totalFils = monthEx.reduce((a, e) => a + toFils(e.amount), 0) + rentF;
-  const { balances } = useMemo(() => houseState(members, data), [members, data]);
+  const st = useMemo(() => houseState(members, data), [members, data]);
+  const { balances } = st;
   const myBal = balances[me.user_id] || 0;
   // my real share this month: what I was included in, plus my part of the rent
   const monthIds = new Set(monthEx.map((e) => e.id));
   const myRentF = rentShares(rentF, active, isoDate(m), rentExempt)[active.findIndex((x) => x.user_id === me.user_id)] || 0;
   const myShareF = data.splits.filter((s) => s.user_id === me.user_id && monthIds.has(s.expense_id)).reduce((a, s) => a + toFils(s.share), 0) + myRentF;
-  const sorted = [...active].sort((a, b) => (balances[b.user_id] || 0) - (balances[a.user_id] || 0));
+  // who I should pay next (direct mode), or who owes me most
+  const transfers = useMemo(() => (house.settle_mode === 'pool' ? [] : directTransfers(st.expenses, st.splits, st.settlements)), [st, house.settle_mode]);
+  const iPays = transfers.filter((t) => t.from === me.user_id), iGets = transfers.filter((t) => t.to === me.user_id);
+  const iPay = iPays[0], iGet = iGets[0];
+  const more = (l) => (l.length === 2 ? ' وواحد ثاني' : l.length > 2 ? ` و${l.length - 1} ثانيين` : '');
+  const others = active.filter((x) => x.user_id !== me.user_id);
   const shift = (n) => setM(new Date(m.getFullYear(), m.getMonth() + n, 1));
   const isNow = monthStart().getTime() === m.getTime();
 
@@ -98,9 +104,9 @@ export default function Dashboard() {
           <a className="nstrip" href="#/stats"><Icon n="chart" />إحصائيات</a>
           <div className="nin">
             <div className="row" style={{ gap: 4, justifyContent: 'flex-start' }}>
-              <button className="ic" style={{ width: 30, height: 30, borderRadius: 10 }} onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon n="chevR" /></button>
+              <button className="ic" style={{ width: 30, height: 30 }} onClick={() => shift(-1)} aria-label="الشهر السابق"><Icon n="chevR" /></button>
               <span className="s" style={{ textAlign: 'center' }}>مصاريف {monthLabel(m)}</span>
-              <button className="ic" style={{ width: 30, height: 30, borderRadius: 10, opacity: isNow ? 0.35 : 1 }} disabled={isNow} onClick={() => shift(1)} aria-label="الشهر التالي"><Icon n="chevL" /></button>
+              <button className="ic" style={{ width: 30, height: 30, opacity: isNow ? 0.35 : 1 }} disabled={isNow} onClick={() => shift(1)} aria-label="الشهر التالي"><Icon n="chevL" /></button>
             </div>
             <div className="big" style={{ marginTop: 6, fontSize: 34 }}>{fmt(totalFils / 1000, { cur: false })} <span className="kwd">د.ك</span></div>
             <div className="s" style={{ marginTop: 0 }}>{rentF > 0 ? 'مع الإيجار · ' : ''}حصتك <b style={{ color: '#fff' }}>{fmt(myShareF / 1000, { cur: false })}</b> · {active.length} أعضاء</div>
@@ -117,40 +123,45 @@ export default function Dashboard() {
           <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="plane" /></span><div><div className="t">أنت مسجّل مسافر</div><div className="s">من {shortDate(me.away_since + 'T00:00')} · رجعت؟ اضغط هنا</div></div></div>
           <Icon n="chevL" />
         </a>}
-        <div className="qa">
-          {can('add_expense') ? <a href="#/add" className="hl"><b><Icon n="plus" /></b>مصروف</a> : <a href="#/account"><b><Icon n="user" /></b>حسابي</a>}
-          <a href="#/rent"><b><Icon n="key" /></b>الإيجار</a>
-          <a href="#/fund"><b><Icon n="wallet" /></b>الصندوق</a>
-          {house.show_chores ? <a href="#/chores"><b><Icon n="broom" /></b>المهام</a> : <a href="#/docs"><b><Icon n="archive" /></b>أوراق السكن</a>}
+        <div className="pills">
+          {can('add_expense') ? <a href="#/add" className="hl"><Icon n="plus" />مصروف</a> : <a href="#/account"><Icon n="user" />حسابي</a>}
+          <a href="#/rent"><Icon n="key" />الإيجار</a>
+          <a href="#/fund"><Icon n="wallet" />الصندوق</a>
+          {house.show_chores ? <a href="#/chores"><Icon n="broom" />المهام</a> : <a href="#/docs"><Icon n="archive" />الأوراق</a>}
         </div>
 
         <VisitCard pets={pets} reload={reloadPets} />
 
-        {shop && (
-          <a className="card row admin-entry" href="#/shopping">
-            <div className="row grow" style={{ gap: 12 }}><span className={'ico' + (shop.length ? ' hl' : '')}><Icon n="cart" /></span>
-              <div className="grow"><div className="t">{shop.length ? `ناقص بالبيت · ${shop.length}` : 'قائمة المشتريات'}</div>
-                <div className="s" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shop.length ? shop.slice(0, 4).join('، ') + (shop.length > 4 ? ` +${shop.length - 4}` : '') : 'أضف اللي يخلص بالبيت، واللي يطلع يجيبه'}</div></div></div>
-            <Icon n="chevL" />
-          </a>
-        )}
 
         <InstallTip />
 
-        <div className="wcard">
-          <div className="lc-h2">تسديد سريع<a href="#/settle">الكل<Icon n="chevL" /></a></div>
-          <div className="qs">
-            {sorted.slice().sort((a, b) => (b.user_id === me.user_id) - (a.user_id === me.user_id)).map((mm) => {
-              const b = balances[mm.user_id] || 0, mine = mm.user_id === me.user_id;
-              return (
-                <a className="qs-m" key={mm.user_id} href="#/settle">
-                  <span className={'qs-c' + (mine ? ' me' : '')} style={{ background: colorFor(mm.user_id) }}>{mine ? 'أنت' : firstName(mm.display_name)}</span>
-                  <span className={'qs-v ' + (b > 0 ? 'pos' : b < 0 ? 'neg' : 's')} dir="ltr">{fmt(b / 1000, { sign: true, cur: false })}</span>
-                </a>
-              );
-            })}
-            <a className="qs-m" href="#/members"><span className="qs-c add"><Icon n="plus" /></span><span className="qs-v s">دعوة</span></a>
+        <div className="combo">
+          {shop && (
+            <a className="combo-in" href="#/shopping">
+              <span className="dk"><Icon n="cart" /></span>
+              <div className="grow" style={{ minWidth: 0 }}><div className="t">{shop.length ? `ناقص بالبيت · ${shop.length}` : 'قائمة المشتريات'}</div>
+                <div className="s" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shop.length ? shop.slice(0, 4).join('، ') + (shop.length > 4 ? ` +${shop.length - 4}` : '') : 'أضف اللي يخلص بالبيت، واللي يطلع يجيبه'}</div></div>
+              <span className="combo-chip">أضف</span>
+            </a>
+          )}
+          <div className="split">
+            <a href={others.length ? '#/settle' : '#/members'}>
+              <div className="lbl">تسديد سريع</div>
+              <div className="stk">
+                {others.slice(0, 3).map((mm) => <i key={mm.user_id} style={{ background: colorFor(mm.user_id) }}>{firstName(mm.display_name).slice(0, 2)}</i>)}
+                {others.length > 3 ? <i className="more">+{others.length - 3}</i> : !others.length && <i className="add"><Icon n="plus" /></i>}
+              </div>
+            </a>
+            <a href="#/settle">
+              <div className="lbl">{myBal < 0 ? 'عليك لين الحين' : myBal > 0 ? 'لك لين الحين' : 'حسابك'} {myBal < 0 && <span className="combo-chip neg">غير مسدّد</span>}</div>
+              {myBal === 0 ? <div className="combo-amt pos">مصفّى ✓</div>
+                : <div className="combo-amt">{fmt(Math.abs(myBal) / 1000, { cur: false })} <span className="kwd">د.ك</span></div>}
+              {(iPay || iGet) && <div className="s">{iPay ? `لـ ${nameOf(iPay.to)}${more(iPays)}` : `من ${nameOf(iGet.from)}${more(iGets)}`}</div>}
+            </a>
           </div>
+          {!others.length ? <button className="btn" onClick={() => go('/members')}><Icon n="plus" />ادعُ أعضاء السكن</button>
+            : iPay ? <button className="btn" onClick={() => go('/settle')}>سدّد لـ {firstName(nameOf(iPay.to))} <b className="lime">{fmt(iPay.fils / 1000, { cur: false })}</b> د.ك</button>
+            : myBal !== 0 && <button className="btn" onClick={() => go('/settle')}>{myBal < 0 ? 'سدّد حصتك' : 'التسويات'}<Icon n="chevL" /></button>}
         </div>
 
         {monthEx.length > 0 && <>
