@@ -652,6 +652,7 @@ html,body{overscroll-behavior-y:contain}
 .pills a .i{width:16px;height:16px;flex-shrink:0}
 .pills a.hl{background:linear-gradient(145deg,#D8FF85,#A8E04A);color:var(--g9);border-color:transparent;box-shadow:0 6px 14px rgba(168,224,74,.35)}
 .pills a:active{transform:scale(.97)}
+@media (max-width:370px){.pills{gap:5px}.pills a{font-size:12px;gap:3px;padding:0 4px}.pills a .i{width:15px;height:15px}}
 /* home: one card for shopping + quick settle + pay button */
 .combo{background:#fff;border-radius:var(--r1);padding:10px;box-shadow:0 10px 28px rgba(14,59,46,.08)}
 .combo-in{display:flex;align-items:center;gap:12px;background:rgba(14,59,46,.05);border-radius:var(--r2);padding:12px 14px;text-decoration:none;color:inherit}
