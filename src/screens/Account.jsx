@@ -131,13 +131,17 @@ export default function Account() {
             <Note k="ph" />
             <button className="btn" disabled={busy === 'ph'} onClick={savePhone}>{busy === 'ph' ? '...' : 'تغيير الرقم'}</button>
           </SetRow>
-          <SetRow icon="bell" title="الإشعارات" sub={pushSub} on={open === 'n'} toggle={() => setOpen(open === 'n' ? null : 'n')}>
-            <div className="s">رسايل الدردشة، الدفعات اللي تنتظر تأكيدك، دورك في المهام، ولما قطّتك تجوع أو تحتاج شي.</div>
-            {push === 'need-install' && <div className="banner info"><Icon n="bell" />على الآيفون: ثبّت التطبيق على الشاشة الرئيسية من Safari (مشاركة ← إضافة إلى الشاشة الرئيسية) وافتحه من الأيقونة.</div>}
-            {push === 'denied' && <div className="banner pa"><Icon n="bell" />الإشعارات مقفولة. فعّلها من إعدادات الجوال ← الإشعارات ← سكني، وارجع هني.</div>}
-            <Note k="n" />
-            {['default', 'off', 'granted'].includes(push) && <button className={push === 'granted' ? 'btn' : 'btn l'} disabled={busy === 'n'} onClick={togglePush}><Icon n="bell" />{busy === 'n' ? '...' : push === 'granted' ? 'وقّف الإشعارات' : 'فعّل الإشعارات'}</button>}
-          </SetRow>
+          {['default', 'off', 'granted'].includes(push)
+            ? <button className="set-row" disabled={busy === 'n'} onClick={togglePush} aria-pressed={push === 'granted'}>
+                <span className={'set-ic' + (push === 'granted' ? ' hl' : '')}><Icon n="bell" /></span>
+                <div className="grow" style={{ minWidth: 0 }}><div className="t">الإشعارات</div><div className="s set-sub">{busy === 'n' ? '...' : pushSub}</div>{note.n && <div className={'s ' + (note.n.ok ? 'ok' : 'err')} style={{ marginTop: 4 }}>{note.n.text}</div>}</div>
+                <span className={'switch' + (push === 'granted' ? ' on' : '')}><i /></span>
+              </button>
+            : <SetRow icon="bell" title="الإشعارات" sub={pushSub} on={open === 'n'} toggle={() => setOpen(open === 'n' ? null : 'n')}>
+                {push === 'need-install' && <div className="banner info"><Icon n="bell" />على الآيفون: افتح سكني في Safari، اضغط مشاركة ← إضافة إلى الشاشة الرئيسية، وافتحه من الأيقونة. بعدها ارجع هني وفعّلها.</div>}
+                {push === 'denied' && <div className="banner pa"><Icon n="bell" />رفضت الإشعارات قبل، والتطبيق ما يقدر يفتح إعدادات الجوال بنفسه. روح إعدادات الجوال ← الإشعارات ← سكني ← فعّل "السماح بالإشعارات"، وارجع هني.</div>}
+                {push === 'unsupported' && <div className="s">هذا المتصفح ما يدعم الإشعارات.</div>}
+              </SetRow>}
           <SetRow icon="lock" title="كلمة السر" sub="••••••••" on={open === 'pw'} toggle={() => setOpen(open === 'pw' ? null : 'pw')}>
             <input className="inp" type="password" dir="ltr" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" placeholder="كلمة السر الحالية" />
             <input className="inp" type="password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="كلمة سر جديدة (8 أحرف على الأقل)" />
