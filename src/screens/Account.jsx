@@ -8,6 +8,20 @@ import { Avatar, Header, Icon, PERMS, permOf } from '../lib/ui';
 import LeaveSheet from './Leave';
 import { AwayCard } from '../lib/awaycard';
 
+// One settings row: icon, title and current value; tapping opens its form underneath.
+function SetRow({ icon, title, sub, on, toggle, children }) {
+  return (
+    <div className={'set-item' + (on ? ' on' : '')}>
+      <button className="set-row" onClick={toggle} aria-expanded={on}>
+        <span className="set-ic"><Icon n={icon} /></span>
+        <div className="grow" style={{ minWidth: 0 }}><div className="t">{title}</div>{sub && <div className="s set-sub">{sub}</div>}</div>
+        <span className="set-chev"><Icon n="chevD" /></span>
+      </button>
+      {on && <div className="set-body">{children}</div>}
+    </div>
+  );
+}
+
 // The signed-in user's own account: name, login phone, email, password, sign out.
 export default function Account() {
   const { session, house, me, reload, isOwner } = useHouse();
@@ -19,6 +33,7 @@ export default function Account() {
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [cur, setCur] = useState('');
   const [note, setNote] = useState({}); const [busy, setBusy] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const [open, setOpen] = useState(null); // which settings row is expanded
   const say = (k, ok, text) => setNote({ [k]: { ok, text } });
   const Note = ({ k }) => note[k] ? <div className={note[k].ok ? 'banner pg' : 'err'}>{note[k].text}</div> : null;
 
@@ -34,7 +49,7 @@ export default function Account() {
     }
     setBusy('');
     if (error) return say('p', false, error.message);
-    say('p', true, 'تم حفظ بياناتك ✓'); reload();
+    say('p', true, 'تم حفظ بياناتك ✓'); reload(); setTimeout(() => setOpen((o) => (o === 'p' ? null : o)), 1200);
   }
 
   async function savePhone() {
@@ -64,7 +79,7 @@ export default function Account() {
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy('');
     if (error) return say('pw', false, error.message.includes('different') ? 'اختر كلمة سر غير القديمة' : error.message);
-    setPw(''); setPw2(''); setCur(''); say('pw', true, 'تم تغيير كلمة السر ✓');
+    setPw(''); setPw2(''); setCur(''); say('pw', true, 'تم تغيير كلمة السر ✓'); setTimeout(() => setOpen((o) => (o === 'pw' ? null : o)), 1500);
   }
 
   const myPerms = isOwner ? ['الأدمن (صاحب السكن)'] : me.role === 'admin' ? ['كل الصلاحيات (مدير)'] : PERMS.filter((p) => permOf(me, p.k)).map((p) => p.label);
@@ -81,43 +96,38 @@ export default function Account() {
           </div>
         </div>
 
-        {isOwner && (
-          <a className="card row admin-entry" href="#/admin">
-            <div className="row" style={{ gap: 12 }}><span className="ico hl"><Icon n="sliders" /></span><div><div className="t">لوحة الأدمن</div><div className="s">نوع التسوية، مين يقفل الحساب، المدراء</div></div></div>
-            <Icon n="chevL" />
-          </a>
-        )}
 
         <AwayCard m={me} self onSaved={reload} />
 
-        <div className="sec">بياناتي</div>
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div><span className="lbl">الاسم (يظهر للأعضاء)</span><input className="inp" value={name} onChange={(e) => setName(e.target.value)} /></div>
-          <div><span className="lbl">الغرفة</span><input className="inp" value={room} onChange={(e) => setRoom(e.target.value)} placeholder="اختياري" /></div>
-          <div><span className="lbl">الإيميل (اختياري)</span><input className="inp" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></div>
-          <Note k="p" />
-          <button className="btn l" disabled={busy === 'p'} onClick={saveProfile}>{busy === 'p' ? '...' : 'حفظ'}</button>
+        <div className="sec">الإعدادات</div>
+        <div className="setlist">
+          {isOwner && <a className="set-row" href="#/admin"><span className="set-ic hl"><Icon n="sliders" /></span><div className="grow"><div className="t">لوحة الأدمن</div><div className="s set-sub">نوع التسوية، مين يقفل الحساب، المدراء</div></div><Icon n="chevL" /></a>}
+          <SetRow icon="user" title="بياناتي" sub={[me.display_name, me.room && `غرفة ${me.room}`, me.email].filter(Boolean).join(' · ')} on={open === 'p'} toggle={() => setOpen(open === 'p' ? null : 'p')}>
+            <div><span className="lbl">الاسم (يظهر للأعضاء)</span><input className="inp" value={name} onChange={(e) => setName(e.target.value)} /></div>
+            <div><span className="lbl">الغرفة</span><input className="inp" value={room} onChange={(e) => setRoom(e.target.value)} placeholder="اختياري" /></div>
+            <div><span className="lbl">الإيميل (اختياري)</span><input className="inp" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" /></div>
+            <Note k="p" />
+            <button className="btn l" disabled={busy === 'p'} onClick={saveProfile}>{busy === 'p' ? '...' : 'حفظ'}</button>
+          </SetRow>
+          <SetRow icon="chat" title="رقم الهاتف" sub={<span dir="ltr">{prettyPhone(loginPhone)}</span>} on={open === 'ph'} toggle={() => setOpen(open === 'ph' ? null : 'ph')}>
+            <div className="phone-in"><div className="cc">🇰🇼 +965</div><input className="inp" type="tel" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ fontWeight: 700 }} /></div>
+            <div className="s">رقم الدخول والواتساب. بعد التغيير تدخل بالرقم الجديد، والأعضاء يذكرونك عليه بالواتساب.</div>
+            <Note k="ph" />
+            <button className="btn" disabled={busy === 'ph'} onClick={savePhone}>{busy === 'ph' ? '...' : 'تغيير الرقم'}</button>
+          </SetRow>
+          <SetRow icon="lock" title="كلمة السر" sub="••••••••" on={open === 'pw'} toggle={() => setOpen(open === 'pw' ? null : 'pw')}>
+            <input className="inp" type="password" dir="ltr" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" placeholder="كلمة السر الحالية" />
+            <input className="inp" type="password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="كلمة سر جديدة (8 أحرف على الأقل)" />
+            <input className="inp" type="password" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" placeholder="أعد كتابتها" />
+            <Note k="pw" />
+            <button className="btn" disabled={busy === 'pw'} onClick={savePw}><Icon n="lock" />{busy === 'pw' ? '...' : 'تغيير كلمة السر'}</button>
+          </SetRow>
         </div>
 
-        <div className="sec">رقم الهاتف (رقم الدخول والواتساب)</div>
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="phone-in"><div className="cc">🇰🇼 +965</div><input className="inp" type="tel" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ fontWeight: 700 }} /></div>
-          <div className="s">بعد التغيير تدخل بالرقم الجديد، والأعضاء يذكرونك عليه بالواتساب.</div>
-          <Note k="ph" />
-          <button className="btn o" disabled={busy === 'ph'} onClick={savePhone}>{busy === 'ph' ? '...' : 'تغيير الرقم'}</button>
+        <div className="setlist">
+          <button className="set-row danger" onClick={signOut}><span className="set-ic"><Icon n="door" /></span><div className="grow"><div className="t">تسجيل خروج</div></div></button>
+          {!isOwner && <button className="set-row danger" onClick={() => setLeaving(true)}><span className="set-ic"><Icon n="alert" /></span><div className="grow"><div className="t">طالع من السكن؟</div><div className="s">كشف حساب نهائي وخروج</div></div><Icon n="chevL" /></button>}
         </div>
-
-        <div className="sec">كلمة السر</div>
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <input className="inp" type="password" dir="ltr" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" placeholder="كلمة السر الحالية" />
-          <input className="inp" type="password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="كلمة سر جديدة (8 أحرف على الأقل)" />
-          <input className="inp" type="password" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" placeholder="أعد كتابتها" />
-          <Note k="pw" />
-          <button className="btn o" disabled={busy === 'pw'} onClick={savePw}><Icon n="lock" />{busy === 'pw' ? '...' : 'تغيير كلمة السر'}</button>
-        </div>
-
-        <button className="btn o" style={{ color: 'var(--red)' }} onClick={signOut}><Icon n="door" />تسجيل خروج</button>
-        {!isOwner && <button className="link" style={{ color: 'var(--red)' }} onClick={() => setLeaving(true)}>طالع من السكن؟ كشف حساب نهائي وخروج</button>}
       </div>
       {leaving && <LeaveSheet m={me} onClose={() => setLeaving(false)} onDone={() => setLeaving(false)} />}
     </>
