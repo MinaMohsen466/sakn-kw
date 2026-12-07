@@ -125,21 +125,28 @@ export function PetBuddy({ pets }) {
   const [claw, setClaw] = useState(false);
   const away = pet && pet.visiting && house.pets_mode === 'each';
 
-  // once a day (and the first time) it may mess up the screen and hide
+  // it messes up the screen and hides: always when it was left without care (hungry, dirty or
+  // bored), otherwise sometimes, at most once a day. The day only counts once it really did it.
   useEffect(() => {
-    if (!pet || away || !house.pets_mess || perched) return;
+    if (!pet || away || !house.pets_mess || perched || sleeping(pet)) return;
     const k = `petMess:${house.id}:${today()}`;
     if (localStorage.getItem(k)) return;
-    localStorage.setItem(k, '1');
+    const s = stats(pet);
+    const neglected = s.food < 30 || s.clean < 30 || s.fun < 30;
     const first = !localStorage.getItem('petMessSeen');
-    if (!first && Math.random() > 0.4) return;
-    localStorage.setItem('petMessSeen', '1');
+    if (!neglected && !first) {
+      localStorage.setItem(k, '1'); // one roll a day
+      if (Math.random() > 0.4) return;
+    }
     const t = setTimeout(() => {
-      const cards = [...document.querySelectorAll('.content > .card:not(.qa)')].filter((c) => c.offsetHeight > 80);
+      // after the home redesign the cards are .wcard / .ncard; skip the quick buttons and short rows
+      const cards = [...document.querySelectorAll('.content > .wcard, .content > .card, .content > .ncard')].filter((c) => !c.classList.contains('qa') && !c.classList.contains('pills') && c.offsetHeight > 80);
       if (!cards.length) return;
-      setHideIn(cards[Math.min(1, cards.length - 1)]);
-      setMess(true);
-    }, 400);
+      localStorage.setItem(k, '1');
+      localStorage.setItem('petMessSeen', '1');
+      setHideIn(cards.find((c) => c.classList.contains('wcard')) || cards[cards.length - 1]);
+      setMess(neglected ? 'neglect' : true);
+    }, 600);
     return () => clearTimeout(t);
   }, [pet?.id, away, house.pets_mess]);
 
@@ -334,7 +341,7 @@ export function PetBuddy({ pets }) {
         <Cat pet={pet} w={pet.style === 'ghost' ? 64 : 74} pose="peek" />
       </button>, hideIn)}
     <div className="pet-toast">
-      <b><CatFace pet={pet} expr="smirk" size={24} />{pet.name} بهدلت الشاشة وتخبّت!</b>
+      <b><CatFace pet={pet} expr={mess === 'neglect' ? 'pout' : 'smirk'} size={24} />{mess === 'neglect' ? `${pet.name} زعلت لأنك تركتها، بهدلت الشاشة وتخبّت!` : `${pet.name} بهدلت الشاشة وتخبّت!`}</b>
       <span>لقيتها؟ اضغط عليها، أو خلّها ترتّب</span>
       <div className="row" style={{ gap: 8, marginTop: 10 }}>
         <button className="btn l sm" style={{ flex: 1 }} onClick={tidyShow}><Icon n="sparkle" />رتّبي يا {pet.name}</button>
