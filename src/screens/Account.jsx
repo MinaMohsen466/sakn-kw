@@ -1,6 +1,6 @@
-import { signOut } from '../lib/push';
+import { disablePush, enablePush, pushState, signOut } from '../lib/push';
 import { ask, notify } from '../lib/dialog';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useHouse } from '../App';
 import { supabase } from '../lib/supabase';
 import { emailToPhone, normalizePhone, prettyPhone } from '../lib/phone';
@@ -34,6 +34,12 @@ export default function Account() {
   const [note, setNote] = useState({}); const [busy, setBusy] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [open, setOpen] = useState(null); // which settings row is expanded
+  const [push, setPush] = useState(pushState());
+  // permission can be granted while this device has no subscription (turned off here earlier)
+  useEffect(() => {
+    if (push !== 'granted') return;
+    navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()).then((sub) => { if (!sub) setPush('off'); }).catch(() => {});
+  }, []);
   const say = (k, ok, text) => setNote({ [k]: { ok, text } });
   const Note = ({ k }) => note[k] ? <div className={note[k].ok ? 'banner pg' : 'err'}>{note[k].text}</div> : null;
 
@@ -82,6 +88,16 @@ export default function Account() {
     setPw(''); setPw2(''); setCur(''); say('pw', true, 'تم تغيير كلمة السر ✓'); setTimeout(() => setOpen((o) => (o === 'pw' ? null : o)), 1500);
   }
 
+  async function togglePush() {
+    setBusy('n');
+    try {
+      if (push === 'granted') { await disablePush(); setPush('off'); say('n', true, 'وقّفنا الإشعارات على هذا الجهاز'); }
+      else { const r = await enablePush(); setPush(r); say('n', r === 'granted', r === 'granted' ? 'تم ✓ بتوصلك الإشعارات على هذا الجهاز' : 'ما انسمح بالإشعارات. فعّلها من إعدادات الجوال ← الإشعارات ← سكني'); }
+    } catch (e) { say('n', false, 'ما قدرنا نفعّل الإشعارات: ' + e.message); }
+    setBusy('');
+  }
+  const pushSub = { granted: 'مفعّلة على هذا الجهاز', default: 'مو مفعّلة', off: 'موقّفة', denied: 'مقفولة من إعدادات الجوال', 'need-install': 'تحتاج تثبّت التطبيق أول', unsupported: 'الجهاز ما يدعمها' }[push];
+
   const myPerms = isOwner ? ['الأدمن (صاحب السكن)'] : me.role === 'admin' ? ['كل الصلاحيات (مدير)'] : PERMS.filter((p) => permOf(me, p.k)).map((p) => p.label);
 
   return (
@@ -114,6 +130,13 @@ export default function Account() {
             <div className="s">رقم الدخول والواتساب. بعد التغيير تدخل بالرقم الجديد، والأعضاء يذكرونك عليه بالواتساب.</div>
             <Note k="ph" />
             <button className="btn" disabled={busy === 'ph'} onClick={savePhone}>{busy === 'ph' ? '...' : 'تغيير الرقم'}</button>
+          </SetRow>
+          <SetRow icon="bell" title="الإشعارات" sub={pushSub} on={open === 'n'} toggle={() => setOpen(open === 'n' ? null : 'n')}>
+            <div className="s">رسايل الدردشة، الدفعات اللي تنتظر تأكيدك، دورك في المهام، ولما قطّتك تجوع أو تحتاج شي.</div>
+            {push === 'need-install' && <div className="banner info"><Icon n="bell" />على الآيفون: ثبّت التطبيق على الشاشة الرئيسية من Safari (مشاركة ← إضافة إلى الشاشة الرئيسية) وافتحه من الأيقونة.</div>}
+            {push === 'denied' && <div className="banner pa"><Icon n="bell" />الإشعارات مقفولة. فعّلها من إعدادات الجوال ← الإشعارات ← سكني، وارجع هني.</div>}
+            <Note k="n" />
+            {['default', 'off', 'granted'].includes(push) && <button className={push === 'granted' ? 'btn' : 'btn l'} disabled={busy === 'n'} onClick={togglePush}><Icon n="bell" />{busy === 'n' ? '...' : push === 'granted' ? 'وقّف الإشعارات' : 'فعّل الإشعارات'}</button>}
           </SetRow>
           <SetRow icon="lock" title="كلمة السر" sub="••••••••" on={open === 'pw'} toggle={() => setOpen(open === 'pw' ? null : 'pw')}>
             <input className="inp" type="password" dir="ltr" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" placeholder="كلمة السر الحالية" />
